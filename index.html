@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Flight Deck — ground systems simulator</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=B612:wght@400;700&family=B612+Mono:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css?v=11">
+</head>
+<body>
+
+<!-- ================= HANGAR (home) ================= -->
+<div id="home">
+  <header class="hero">
+    <div class="tag">GROUND SYSTEMS SIMULATOR</div>
+    <h1>Flight Deck</h1>
+    <p>Pick an aircraft, sit in a cold, dark cockpit and bring it to life. Every switch is wired into a live model of the
+       electrical, pneumatic, hydraulic, fuel and engine systems, with a 3D aircraft outside that moves with them. Then take on missions:
+       timed checkrides, engine fires, hot starts and a find-the-switch game.</p>
+    <div id="homerank"></div>
+    <div class="filters" id="filters"></div>
+  </header>
+  <div id="cards"></div>
+  <footer class="foot">Engine and system behaviour is a physics-based model calibrated to published limits and type documentation.
+    It is a learning toy for enthusiasts — not a training device.</footer>
+</div>
+
+<!-- ================= COCKPIT ================= -->
+<div id="sim" hidden>
+  <header id="bar">
+    <button id="back" title="Back to the hangar">◂ Hangar</button>
+    <div id="acname"></div>
+    <div class="env">
+      <label title="Outside air temperature. Hot days cost thrust and EGT margin.">OAT <input id="oat" type="number" min="-40" max="50" value="15"> °C</label>
+      <label title="Airfield elevation. Thin air means less thrust.">Elev <input id="elev" type="number" min="0" max="14000" step="500" value="0"> ft</label>
+      <label title="Fuel on board as % of capacity">Fuel <input id="fuelpct" type="range" min="2" max="100" value="45"><span id="fuelpctv">45%</span></label>
+      <label class="chk" title="Ground power unit plugged in"><input id="ext" type="checkbox" checked> Ground power</label>
+      <label class="chk" id="airwrap" title="Ground air-start cart connected to the pneumatic duct"><input id="air" type="checkbox"> Air cart</label>
+      <label title="Time acceleration (useful for IRS alignment)">Time <select id="rate"><option>1</option><option>2</option><option>5</option><option>10</option></select>×</label>
+    </div>
+    <div class="acts">
+      <button id="snd" title="Engine and cockpit sound">🔇 Sound</button>
+      <button id="inspect" title="Inspect mode: click any control to read about it instead of operating it (I)">ⓘ Inspect</button>
+      <button id="missionBtn" class="pri2" title="Missions, failures and the switch hunt">🎯 Missions</button>
+      <button id="reset" title="Reset to cold and dark">↺ Cold &amp; dark</button>
+      <button id="guideBtn" class="pri" title="Open the guide (G)">☰ Guide</button>
+    </div>
+  </header>
+
+  <div id="mhud" hidden></div>
+  <main>
+    <section id="cockpit">
+      <nav id="areas"></nav>
+      <div id="panels"></div>
+    </section>
+    <aside id="displays">
+      <div class="dcard" id="extcard"><h3>OUTSIDE VIEW <small>drag to orbit · scroll to zoom · every moving part follows the cockpit</small></h3><div id="v3d"></div><nav id="v3dbar"></nav><div id="ext-view"></div></div>
+      <div class="dcard screen"><h3 id="engTitle">ENGINE DISPLAY</h3><div id="engDisp"></div><div id="msgs"></div></div>
+      <div class="dcard screen"><h3>SYSTEM DISPLAY</h3><nav id="pageTabs"></nav><div id="sysDisp"></div></div>
+      <div class="dcard"><h3>LIVE METRICS <small>engineer's readout — always available</small></h3>
+        <div id="metrics"></div>
+        <nav id="chartTabs"></nav><canvas id="chart" width="880" height="300"></canvas>
+      </div>
+    </aside>
+  </main>
+
+  <aside id="guide">
+    <div class="ghead"><b>GUIDE</b><button id="guideClose">✕</button></div>
+    <nav id="gtabs"><button data-g="find" class="on">Find a control</button><button data-g="proc">Procedures</button><button data-g="warn">Warnings</button><button data-g="facts">Aircraft data</button></nav>
+    <div id="g-find" class="gpane">
+      <input id="gsearch" type="search" placeholder="Search: e.g. APU, beacon, fuel pump, hydraulic… ( / )" autocomplete="off">
+      <div id="gresults"></div>
+    </div>
+    <div id="g-proc" class="gpane" hidden></div>
+    <div id="g-warn" class="gpane" hidden></div>
+    <div id="g-facts" class="gpane" hidden></div>
+  </aside>
+  <div id="toasts"></div>
+  <div id="mmodal" hidden></div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="js/core.js?v=11"></script>
+<script src="js/ac-airbus.js?v=11"></script>
+<script src="js/ac-boeing.js?v=11"></script>
+<script src="js/ac-fighters.js?v=11"></script>
+<script src="js/sounds.js?v=11"></script>
+<script src="js/fgmodel.js?v=11"></script>
+<script src="js/view3d.js?v=11"></script>
+<script src="js/missions.js?v=11"></script>
+<script src="js/ui.js?v=11"></script>
+</body>
+</html>
