@@ -2,7 +2,7 @@
 /* ============================================================
    FLIGHT DECK — loader for FlightGear aircraft models
    Reads the community-made exterior models in models/<id>/
-   (AC3D geometry + FlightGear model XML, GPL-2.0, see
+   (AC3D geometry (*.ac.gz) + FlightGear model XML, GPL-2.0, see
    models/CREDITS.md) and runs their rotate / spin / translate /
    select animations from a property function supplied by the
    3D view, so the real model's fans, flaps, spoilers, reversers
@@ -95,10 +95,18 @@ const FGModel = (() => {
     else if (!/^\/?(Models|Aircraft)\//.test(path)) url = new URL(path, dir).href;   // else: shared FlightGear data we do not ship
     return url && !NOT_SHIPPED.test('/' + url.slice(home.length)) ? url : null;
   }
+  /** AC3D geometry ships gzip-compressed (*.ac.gz) because GitHub Pages does not compress the .ac type.
+      Decompress in the browser; if the server already decoded it (magic bytes absent) just read the text. */
+  async function gunzipText(res) {
+    const buf = new Uint8Array(await res.arrayBuffer());
+    if (buf[0] !== 0x1f || buf[1] !== 0x8b) return new TextDecoder().decode(buf);
+    if (typeof DecompressionStream === 'undefined') throw new Error('DecompressionStream not supported');
+    return new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
+  }
   async function loadAny(url, ctx, overlay) {
     try {
-      const res = await fetch(url); if (!res.ok) return null;
-      const text = await res.text(), dir = url.slice(0, url.lastIndexOf('/') + 1);
+      const isAC = /\.ac$/i.test(url), res = await fetch(isAC ? url + '.gz' : url); if (!res.ok) return null;
+      const text = isAC ? await gunzipText(res) : await res.text(), dir = url.slice(0, url.lastIndexOf('/') + 1);
       return /\.xml$/i.test(url) ? await loadXML(text, dir, ctx, overlay) : parseAC(text, dir);
     } catch (e) { console.warn('model part skipped', url, e); return null; }
   }
