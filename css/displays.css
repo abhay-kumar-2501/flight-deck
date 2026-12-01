@@ -1,1 +1,164 @@
-/* displays.css - owned by stream B (Flight Deck spec section 5). Stub from the step-0 contract commit. */
+/* ============================================================
+   FLIGHT DECK — displays and alerting (stream B)
+   Glass colours carry fixed meaning (tokens.css): green normal,
+   amber caution, red warning, cyan selectable / units, magenta
+   targets, white labels. --disp-value is the family's value colour
+   (Airbus green, Boeing white, fighter DDI green).
+   ============================================================ */
+
+/* Transitional: ui.js still draws into these legacy children until stream A removes
+   drawEngines/drawSys/drawMetrics/drawChart. displays.js renders beside them. */
+#du-upper > #engDisp, #du-msgs > #msgs, #sdTabs > #pageTabs, #pane-sd > #sysDisp,
+#pane-data > #metrics, #pane-data > #chartTabs, #pane-data > #chart { display: none !important; }
+
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; }
+
+/* ---------------- unpowered state (upper display and SD) ---------------- */
+.dsp-off { display: none; padding: 32px 8px; text-align: center; font: var(--fs-label)/var(--lh-label) var(--mono); letter-spacing: var(--track-legend); color: var(--g-dim); }
+.dsp-off b { display: block; margin-bottom: 4px; font-size: var(--fs-body-sm); font-weight: 400; color: var(--g-dim); }
+.is-off > .dsp-off { display: block; }
+.is-off > svg, .is-off > .sd-rows, .is-off > .sd-syn { display: none; }
+
+/* ---------------- upper display (E/WD, EICAS, gauges, IFEI) ---------------- */
+.dsp-ewd { filter: brightness(var(--brt, 1)); }
+.ewd-svg { display: block; width: 100%; height: auto; max-height: 100%; user-select: text; }
+.ewd-svg text { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+.ewd-svg .lbl  { fill: var(--g-white); letter-spacing: .04em; }
+.ewd-svg .unit { fill: var(--g-cyan); }
+.ewd-svg .dim  { fill: var(--g-dim); }
+.ewd-svg .v    { fill: var(--disp-value, var(--g-green)); font-weight: 700; }
+.ewd-svg .v.amb { fill: var(--g-amber); }
+.ewd-svg .v.red { fill: var(--g-red); }
+.ewd-svg .tgt  { fill: var(--g-magenta); font-weight: 700; }
+.ewd-svg .rev  { fill: var(--g-green); font-weight: 700; }
+.ewd-svg .sc   { fill: none; stroke: var(--g-white); stroke-width: 2; }
+.ewd-svg .tk   { stroke: var(--g-white); stroke-width: 1.5; }
+.ewd-svg .lim-r { stroke: var(--g-red); stroke-width: 3; }
+.ewd-svg .lim-a { fill: none; stroke: var(--g-amber); stroke-width: 3; }
+.ewd-svg .ndl line { stroke: var(--disp-value, var(--g-green)); stroke-width: 2.6; stroke-linecap: round; }
+.ewd-svg .ndl.amb line { stroke: var(--g-amber); }
+.ewd-svg .ndl.red line { stroke: var(--g-red); }
+.ewd-svg .box  { fill: var(--g-bg); stroke: var(--g-dim); stroke-width: 1; }
+.ewd-svg .box.amb { stroke: var(--g-amber); }
+.ewd-svg .box.red { stroke: var(--g-red); stroke-width: 1.5; }
+.ewd-svg .face { fill: none; stroke: var(--g-dim); stroke-width: 1.5; }
+.ewd-svg .hub  { fill: var(--g-white); }
+
+/* Boeing EICAS: white values (via --disp-value), cyan labels */
+.dsp-ewd[data-style="boeing"] .lbl { fill: var(--g-cyan); }
+/* F-16: analogue instruments, white on black */
+.dsp-ewd[data-ac="f16"] .v, .dsp-ewd[data-ac="f16"] .lbl { fill: var(--g-white); }
+.dsp-ewd[data-ac="f16"] .ndl line { stroke: var(--g-white); }
+.dsp-ewd[data-ac="f16"] .unit { fill: var(--g-dim); }
+/* F/A-18 IFEI: monochrome LCD, light segments on dark, no colour */
+.ewd-svg .lcd-bg { fill: #0B110D; stroke: var(--g-line); stroke-width: 1; }
+.ewd-svg .lcd    { fill: #DDE7D6; }
+.ewd-svg .lcd-l  { fill: #AEB9A8; letter-spacing: .08em; }
+.ewd-svg .lcd-v  { font-weight: 700; }
+
+/* ---------------- alert message block ---------------- */
+.dsp-msgs {
+  font: var(--fs-body-sm)/1.45 var(--mono); letter-spacing: .02em;
+  border-top: 1px solid var(--g-line); margin-top: 4px; padding-top: 5px;
+  min-height: calc(2 * 1.45em + 6px); max-height: calc(7 * 1.45em + 6px);  /* at most 7 lines, then its own scroll */
+  overflow-y: auto; overscroll-behavior: contain; filter: brightness(var(--brt, 1));
+}
+.dsp-msgs[data-style="airbus"] { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); column-gap: 12px; }
+.ml { min-width: 0; }
+/* one line per message; a long one wraps with a hanging indent inside its own column (no orphaned fragments) */
+.m { padding: 0 3px 0 calc(1ch + 3px); text-indent: -1ch; overflow-wrap: anywhere; border: 1px solid transparent; border-radius: var(--r-glass); }
+.m-w { color: var(--g-red); font-weight: 700; }
+.m-c { color: var(--g-amber); }
+.m-i { color: var(--g-cyan); }
+.m-g { color: var(--g-green); }
+.dsp-msgs[data-style="boeing"] .m-i, .dsp-msgs[data-style="boeing"] .m-g { color: var(--g-white); }
+.dsp-msgs[data-style="fighter"] .m { color: var(--disp-value, var(--g-green)); }
+.m.is-new { border-color: currentColor; }   /* boxed until MASTER WARN / CAUT is pressed */
+@media (max-width: 420px) { .dsp-msgs[data-style="airbus"] { grid-template-columns: minmax(0, 1fr); } }
+
+/* ---------------- master WARN / CAUT lamp states (markup and placement: shell) ---------------- */
+#annun-mw, #annun-mc { color: var(--lamp-off); text-shadow: none; }
+#annun-mw.is-lit { color: var(--lamp-red); text-shadow: var(--lamp-glow); border-color: currentColor; animation: fd-mw-flash .5s infinite; }
+#annun-mc.is-lit { color: var(--lamp-amber); text-shadow: var(--lamp-glow); border-color: currentColor; }
+#annun-mw.is-absent, #annun-mc.is-absent { display: none !important; }
+@keyframes fd-mw-flash { 0%, 49.9% { opacity: 1; } 50%, 100% { opacity: .25; } }  /* 2 Hz */
+@media (prefers-reduced-motion: reduce) { #annun-mw.is-lit { animation: none; } }
+
+/* ---------------- narrow-screen alert bar (highest-priority message) ---------------- */
+#alertbar { padding: 6px 16px; background: var(--g-bg); border-bottom: 1px solid var(--g-line); font: var(--fs-body-sm)/1.4 var(--mono); letter-spacing: .04em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#alertbar.ab-w { color: var(--g-red); font-weight: 700; }
+#alertbar.ab-c { color: var(--g-amber); }
+@media (min-width: 860px) { #alertbar { display: none !important; } }
+
+/* ---------------- softkeys used inside displays (shell's .sk rules win: these are layered defaults) ---------------- */
+@layer fd-display-defaults {
+  .sk-row { display: flex; flex-wrap: wrap; gap: 3px; margin-bottom: 8px; }
+  .sk {
+    position: relative; min-height: 28px; padding: 5px 9px 0; cursor: pointer;
+    font: var(--fs-legend)/1 var(--mono); letter-spacing: var(--track-legend); text-transform: uppercase;
+    color: var(--g-white); background: var(--bezel); border: 1px solid var(--g-line); border-radius: var(--r-glass);
+  }
+  .sk::before { content: ''; position: absolute; left: 6px; right: 6px; top: 3px; height: 2px; background: transparent; }
+  .sk.on::before { background: var(--g-green); }
+  .sk:focus-visible { outline: 2px solid var(--g-cyan); outline-offset: 1px; }
+}
+
+/* ---------------- system display pages: aligned label / value / unit / bar rows ---------------- */
+.dsp-sd { font-family: var(--mono); filter: brightness(var(--brt, 1)); }
+.sd-syn:empty { display: none; }
+.sd-rows { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(5ch, auto) 56px; column-gap: 8px; font-variant-numeric: tabular-nums; }
+.sd-row { display: contents; }
+.sd-row[hidden] { display: none; }
+.sd-row > span { padding: 3px 0; border-bottom: 1px solid var(--g-line); }
+.sd-row .l { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-label); letter-spacing: .06em; color: var(--g-white); }
+.sd-row .v { text-align: right; white-space: nowrap; font-size: var(--fs-body); font-weight: 700; color: var(--disp-value, var(--g-green)); }
+.sd-row .v.c-a { color: var(--g-amber); }
+.sd-row .v.c-r { color: var(--g-red); }
+.sd-row .v.c-w { color: var(--g-white); }
+.sd-row .v.c-c { color: var(--g-cyan); }
+.sd-row .v.c-m { color: var(--g-magenta); }
+.sd-row .u { font-size: var(--fs-label); color: var(--g-cyan); white-space: nowrap; }
+.sd-row .bar { align-self: center; height: 4px; padding: 0; border-bottom: 0; background: var(--g-line); border-radius: 1px; overflow: hidden; }
+.sd-row .bar.is-empty { visibility: hidden; }   /* keep the grid cell so columns stay aligned */
+.sd-row .bar i { display: block; height: 100%; background: var(--disp-value, var(--g-green)); }
+
+/* ---------------- data pane ---------------- */
+.dsp-data { font-family: var(--mono); }
+.dt { width: 100%; border-collapse: collapse; font-size: var(--fs-label); font-variant-numeric: tabular-nums; }
+.dt th, .dt td { padding: 3px 5px; text-align: right; border-bottom: 1px solid var(--g-line); font-weight: 400; }
+.dt thead th { color: var(--g-cyan); font-weight: 700; letter-spacing: var(--track-legend); }
+.dt tbody th { text-align: left; color: var(--g-dim); }
+.dt td { color: var(--g-white); }
+.dt-tot { margin: 8px 0; }
+.dt-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin: 2px 0 4px; font-size: var(--fs-legend); letter-spacing: var(--track-legend); color: var(--g-dim); }
+.dt-legend .lg i { display: inline-block; width: 16px; margin-right: 5px; vertical-align: middle; border-top: 2px solid var(--g-cyan); }
+.dt-legend .lg1 i { border-top-color: var(--g-white); }
+.dt-legend .lg2 i { border-top-style: dashed; }
+.dt-legend .lg3 i { border-top: 2px dashed var(--g-white); }
+.dt-legend .lg-note { margin-left: auto; }
+.dt-chart { display: block; width: 100%; height: 150px; background: var(--g-bg); border-radius: var(--r-glass); }
+
+/* ---------------- Warnings list intro (markup from Warn.html in sounds.js) ---------------- */
+.warn-intro { margin-top: 0; font-size: 12.5px; line-height: 1.5; color: var(--g-dim); }
+
+/* ---------------- schematic synoptics ---------------- */
+.sd-syn { margin-bottom: 8px; }
+.syn-svg { display: block; width: 100%; height: auto; }
+.syn-svg text { font-family: var(--mono); }
+.syn-svg .sn { fill: var(--g-bg); stroke: var(--g-off); stroke-width: 1.5; }
+.syn-svg .sn.on { stroke: var(--g-green); }
+.syn-svg .sn.flt { stroke: var(--g-amber); }
+.syn-svg .sn.avail { stroke: var(--g-white); stroke-dasharray: 3 2; }
+.syn-svg .st { fill: var(--g-white); letter-spacing: .04em; }
+.syn-svg .sv { fill: var(--disp-value, var(--g-green)); font-weight: 700; }
+.syn-svg .sl { fill: none; stroke: var(--g-off); stroke-width: 2; }
+.syn-svg .sl.on { stroke: var(--g-green); }
+.syn-svg .sl.flt { stroke: var(--g-amber); }
+.syn-svg .sf { fill: var(--g-cyan); opacity: .28; }
+.syn-svg .sp { fill: none; stroke: var(--g-dim); stroke-width: 1; }
+.syn-svg .sp.on { fill: var(--g-green); stroke: var(--g-green); }
+.syn-svg .sp.flt { fill: var(--g-amber); stroke: var(--g-amber); }
+.syn-svg .sv-c { fill: var(--g-bg); stroke: var(--g-white); stroke-width: 1.5; }
+.syn-svg .sv-c.on { stroke: var(--g-green); }
+.syn-svg .sv-b { stroke: var(--g-white); stroke-width: 2; }
+.syn-cap { margin: 2px 0 0; font: var(--fs-legend)/1.3 var(--mono); letter-spacing: .04em; color: var(--g-dim); }
