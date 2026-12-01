@@ -1,0 +1,11 @@
+F/A-18 exterior model - provenance notice
+=========================================
+
+Source: https://github.com/FGMEMBERS/f18 (FlightGear community aircraft).
+Author as listed in f18-set.xml: Fabrice Kauffmann.
+
+The upstream repository contains no COPYING or LICENSE file, so no licence
+text is reproduced here. FlightGear community aircraft are conventionally
+distributed under the GNU General Public License; that has not been confirmed
+for this specific repository. The files are included unmodified except for the
+changes listed in ../CREDITS.md. Rights remain with the original authors.

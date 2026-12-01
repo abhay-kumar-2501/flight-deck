@@ -1,0 +1,13 @@
+F-16 exterior model - provenance notice
+=======================================
+
+Source: https://github.com/FGMEMBERS/f16 (FlightGear community aircraft).
+Authors as listed in f16-set.xml: Erik Hofman, Pensacola (skin textures),
+Martin "Pegasus" Schmitt (panel textures), Richard Harrison (MFD, HUD),
+Nikolai V. Chr. (YF-16 Aero and FCS).
+
+The upstream repository contains no COPYING or LICENSE file, so no licence
+text is reproduced here. FlightGear community aircraft are conventionally
+distributed under the GNU General Public License; that has not been confirmed
+for this specific repository. The files are included unmodified except for the
+changes listed in ../CREDITS.md. Rights remain with the original authors.
