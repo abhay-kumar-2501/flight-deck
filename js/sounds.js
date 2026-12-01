@@ -7,24 +7,45 @@
    F = fighters, '' = every type.
    ============================================================ */
 const Warn = (() => {
-  const ctx = () => { if (!Snd.ctx) Snd.init(); if (Snd.ctx.state === 'suspended') Snd.ctx.resume(); return Snd.ctx; };
+  /* Audio is created lazily, only from play() (a click) or auto() while Sound
+     is on, so nothing exists or plays before a user gesture. Every alert goes
+     through one master gain that follows UI.sound and UI.volume (0-1). */
+  let own = null, master = null, wasOn = false;
+  const vol = () => { const v = window.UI && typeof UI.volume === 'number' ? UI.volume : 1; return clamp(v, 0, 1); };
+  const ctx = () => {
+    let C;
+    if (typeof Snd !== 'undefined') { if (!Snd.ctx) Snd.init(); C = Snd.ctx; }
+    else C = own || (own = new (window.AudioContext || window.webkitAudioContext)());
+    if (C.state === 'suspended') C.resume();
+    return C;
+  };
+  /** master output node; other synthesised sound (engine noise) can connect here to share the volume */
+  function out() {
+    const C = ctx();
+    if (!master || master.context !== C) { master = C.createGain(); master.gain.value = UI.sound ? vol() : 0; master.connect(C.destination); }
+    return master;
+  }
+  function level() {
+    if (!master) return;
+    master.gain.setTargetAtTime(UI.sound ? vol() : 0, master.context.currentTime, 0.03);
+  }
   function tone(f, t, d, o = {}) {
     const C = ctx(), osc = C.createOscillator(), g = C.createGain(), t0 = C.currentTime + t;
     osc.type = o.type || 'sine'; osc.frequency.setValueAtTime(f, t0); if (o.to) osc.frequency.linearRampToValueAtTime(o.to, t0 + d);
     const v = o.g ?? 0.16; g.gain.setValueAtTime(0.0001, t0); g.gain.linearRampToValueAtTime(v, t0 + 0.012);
     if (o.decay) g.gain.exponentialRampToValueAtTime(0.0008, t0 + d); else { g.gain.setValueAtTime(v, t0 + d - 0.02); g.gain.linearRampToValueAtTime(0.0001, t0 + d); }
-    osc.connect(g).connect(C.destination); osc.start(t0); osc.stop(t0 + d + 0.02);
+    osc.connect(g).connect(out()); osc.start(t0); osc.stop(t0 + d + 0.02);
   }
   function noise(t, d, gain = 0.1, freq = 2000, q = 1) {
     const C = ctx(), n = Math.floor(C.sampleRate * d), buf = C.createBuffer(1, n, C.sampleRate), a = buf.getChannelData(0); for (let i = 0; i < n; i++) a[i] = Math.random() * 2 - 1;
-    const s = C.createBufferSource(), f = C.createBiquadFilter(), g = C.createGain(); s.buffer = buf; f.type = 'bandpass'; f.frequency.value = freq; f.Q.value = q; g.gain.value = gain; s.connect(f).connect(g).connect(C.destination); s.start(C.currentTime + t);
+    const s = C.createBufferSource(), f = C.createBiquadFilter(), g = C.createGain(); s.buffer = buf; f.type = 'bandpass'; f.frequency.value = freq; f.Q.value = q; g.gain.value = gain; s.connect(f).connect(g).connect(out()); s.start(C.currentTime + t);
   }
   let voices = [];
   const loadV = () => { try { voices = speechSynthesis.getVoices().filter(v => v.lang.startsWith('en')); } catch (e) { } };
   if (window.speechSynthesis) { loadV(); speechSynthesis.onvoiceschanged = loadV; }
   function say(text, o = {}) {
-    if (!window.speechSynthesis) return;
-    setTimeout(() => { const u = new SpeechSynthesisUtterance(text); u.rate = o.rate ?? 1.05; u.pitch = o.pitch ?? 0.7; u.volume = 1;
+    if (!window.speechSynthesis || !UI.sound) return;
+    setTimeout(() => { if (!UI.sound) return; const u = new SpeechSynthesisUtterance(text); u.rate = o.rate ?? 1.05; u.pitch = o.pitch ?? 0.7; u.volume = vol();
       const want = o.female ? /samantha|zira|female|victoria|karen|google us english/i : /daniel|alex|david|male|google uk english male|fred/i; const v = voices.find(v => want.test(v.name)) || voices[0]; if (v) u.voice = v;
       if (o.cut !== false) speechSynthesis.cancel(); speechSynthesis.speak(u); }, (o.delay || 0) * 1000);
   }
@@ -96,17 +117,17 @@ const Warn = (() => {
     ['belts', 'Cabin & communication', 'Seat-belt sign chime', 'AB', 'Sounds in the cabin when the seat-belt or no-smoking signs change.', () => tone(587, 0, 1.1, { decay: 1, g: 0.2 })],
     ['evac', 'Cabin & communication', 'Evacuation signal', 'AB', 'EVAC COMMAND pressed: horn in the cockpit and at every door.', () => rep(8, 0.3, t => tone(1500, t, 0.15, { type: 'square', g: 0.07 }))],
     // ---------------- fighters
-    ['f_pull', 'Voice warnings (“Bitching Betty”)', '“PULL UP, PULL UP”', 'F', 'Ground-collision avoidance: predicted flight path hits the ground.', () => betty('Pull up. Pull up. Pull up.')],
-    ['f_alt', 'Voice warnings (“Bitching Betty”)', '“ALTITUDE, ALTITUDE”', 'F', 'Below the altitude-low floor set by the pilot.', () => betty('Altitude. Altitude.')],
-    ['f_warn', 'Voice warnings (“Bitching Betty”)', '“WARNING, WARNING”', 'F', 'F-16: a red warning light is on (ENGINE, HYD/OIL PRESS, FLCS, CANOPY…).', () => betty('Warning. Warning.')],
-    ['f_caut', 'Voice warnings (“Bitching Betty”)', '“CAUTION, CAUTION”', 'F', 'F-16: master caution has come on.', () => betty('Caution. Caution.')],
-    ['f_bingo', 'Voice warnings (“Bitching Betty”)', '“BINGO, BINGO”', 'F', 'Fuel has reached the BINGO value you set — time to go home.', () => betty('Bingo. Bingo.')],
-    ['f_fire', 'Voice warnings (“Bitching Betty”)', '“ENGINE FIRE LEFT / RIGHT”', 'F', 'F/A-18: fire detected in an engine bay.', () => betty('Engine fire left. Engine fire left.')],
-    ['f_apuf', 'Voice warnings (“Bitching Betty”)', '“APU FIRE”', 'F', 'F/A-18: fire in the APU bay.', () => betty('A P U fire. A P U fire.')],
-    ['f_fcs', 'Voice warnings (“Bitching Betty”)', '“FLIGHT CONTROLS”', 'F', 'F/A-18: flight control system failure.', () => betty('Flight controls. Flight controls.')],
-    ['f_bleed', 'Voice warnings (“Bitching Betty”)', '“BLEED AIR LEFT / RIGHT”', 'F', 'F/A-18: hot bleed-air leak detected.', () => betty('Bleed air left. Bleed air left.')],
-    ['f_fuel', 'Voice warnings (“Bitching Betty”)', '“FUEL LOW”', 'F', 'F/A-18: a feed tank is below about 800 lb.', () => betty('Fuel low. Fuel low.')],
-    ['f_lock', 'Voice warnings (“Bitching Betty”)', '“LOCK” / “CHAFF, FLARE”', 'F', 'F-16: radar lock achieved / countermeasures dispensed.', () => betty('Lock. Chaff. Flare.')],
+    ['f_pull', 'Voice warnings', '“PULL UP, PULL UP”', 'F', 'Ground-collision avoidance: predicted flight path hits the ground.', () => betty('Pull up. Pull up. Pull up.')],
+    ['f_alt', 'Voice warnings', '“ALTITUDE, ALTITUDE”', 'F', 'Below the altitude-low floor set by the pilot.', () => betty('Altitude. Altitude.')],
+    ['f_warn', 'Voice warnings', '“WARNING, WARNING”', 'F', 'F-16: a red warning light is on (ENGINE, HYD/OIL PRESS, FLCS, CANOPY…).', () => betty('Warning. Warning.')],
+    ['f_caut', 'Voice warnings', '“CAUTION, CAUTION”', 'F', 'F-16: master caution has come on.', () => betty('Caution. Caution.')],
+    ['f_bingo', 'Voice warnings', '“BINGO, BINGO”', 'F', 'Fuel has reached the BINGO value you set — time to go home.', () => betty('Bingo. Bingo.')],
+    ['f_fire', 'Voice warnings', '“ENGINE FIRE LEFT / RIGHT”', 'F', 'F/A-18: fire detected in an engine bay.', () => betty('Engine fire left. Engine fire left.')],
+    ['f_apuf', 'Voice warnings', '“APU FIRE”', 'F', 'F/A-18: fire in the APU bay.', () => betty('A P U fire. A P U fire.')],
+    ['f_fcs', 'Voice warnings', '“FLIGHT CONTROLS”', 'F', 'F/A-18: flight control system failure.', () => betty('Flight controls. Flight controls.')],
+    ['f_bleed', 'Voice warnings', '“BLEED AIR LEFT / RIGHT”', 'F', 'F/A-18: hot bleed-air leak detected.', () => betty('Bleed air left. Bleed air left.')],
+    ['f_fuel', 'Voice warnings', '“FUEL LOW”', 'F', 'F/A-18: a feed tank is below about 800 lb.', () => betty('Fuel low. Fuel low.')],
+    ['f_lock', 'Voice warnings', '“LOCK” / “CHAFF, FLARE”', 'F', 'F-16: radar lock achieved / countermeasures dispensed.', () => betty('Lock. Chaff. Flare.')],
     ['f_gear', 'Tones', 'Landing gear warning horn', 'F', 'Low, slow and descending with the gear handle up.', () => rep(8, 0.25, t => tone(250, t, 0.12, { type: 'square', g: 0.08 }))],
     ['f_lowspd', 'Tones', 'Low-speed / stall warning tone', 'F', 'F-16: steady tone at high angle of attack with gear down or very low airspeed.', () => tone(250, 0, 2.2, { type: 'square', g: 0.06 })],
     ['f_rwr', 'Tones', 'RWR new-threat and missile-launch tones', 'F', 'Radar warning receiver: a new radar has appeared, then a missile launch.', () => { rep(3, 0.18, t => tone(1500, t, 0.09, { type: 'square', g: 0.06 })); rep(14, 0.09, t => tone(3000, 0.8 + t, 0.05, { type: 'square', g: 0.06 })); }],
@@ -117,13 +138,21 @@ const Warn = (() => {
     ['squawk', 'Radio distress calls (spoken by the crew)', 'Emergency squawk reminder', '', 'Transponder codes: 7700 general emergency, 7600 radio failure, 7500 unlawful interference.', () => radio('Squawk seven seven zero zero.')],
   ];
   const map = {}; for (const x of L) map[x[0]] = x;
-  const play = k => { try { map[k][5](); } catch (e) { console.warn(e); } };
+  /** preview from the Warnings list: a deliberate click, so it turns Sound on (visibly) rather than playing behind a muted key */
+  function soundOn() {
+    if (UI.sound) return;
+    if (typeof UI.setSound === 'function') UI.setSound(true);
+    else { const b = document.getElementById('snd'); if (b) b.click(); } // shell without UI.setSound yet
+  }
+  const play = k => { if (!map[k]) return; soundOn(); if (!UI.sound) return; try { level(); map[k][5](); } catch (e) { console.warn(e); } };
   const forAc = () => { const s = Sim.ac.style === 'airbus' ? 'A' : Sim.ac.style === 'boeing' ? 'B' : 'F'; return L.filter(x => x[3] === '' || x[3].includes(s)); };
 
   // automatic alerts driven by the simulation
   let tBell = 0, tMw = 0, prevMw = false;
   function auto(S) {
     const st = Sim.ac.style, now = performance.now();
+    if (wasOn && !UI.sound && window.speechSynthesis) speechSynthesis.cancel(); // muting silences a call-out mid-sentence
+    wasOn = UI.sound; level();
     if (UI.sound) {
       if (S.bell && now > tBell) { bell(); tBell = now + 1900; if (st === 'fighter' && Sim.ac.id === 'f18' && !prevMw) betty('Engine fire. Engine fire.'); }
       else if (S.mw && !S.bell && now > tMw) { if (st === 'airbus') crc(); else if (st === 'boeing') siren(); else if (!prevMw) betty('Warning. Warning.'); tMw = now + 1700; }
@@ -132,9 +161,9 @@ const Warn = (() => {
     prevMw = S.mw || S.bell; S.chime = 0;
   }
   function html() {
-    const out = ['<p style="color:#b9c4cf;font-size:12.5px;line-height:1.5;margin-top:0">Every alert this type of aircraft can give you, with when you would hear it. Most only happen in flight, so play them here. Alerts the parked aircraft can really trigger (fire bell, master warning and caution, configuration) also sound by themselves when <b>Sound</b> is on.</p>'];
-    let cat = ''; for (const x of forAc()) { if (x[1] !== cat) { cat = x[1]; out.push(`<div class="gh">${cat.toUpperCase()}</div>`); } out.push(`<div class="gi snd"><button class="gbtn play" data-warn="${x[0]}">▶</button><div><b>${x[2]}</b><p>${x[4]}</p></div></div>`); }
-    return out.join('');
+    const o = ['<p class="warn-intro">Every alert this type of aircraft can give you, with when you would hear it. Most only happen in flight, so play them here; playing one turns <b>Sound</b> on. Alerts the parked aircraft can really trigger (fire bell, master warning and caution, configuration) also sound by themselves while Sound is on.</p>'];
+    let cat = ''; for (const x of forAc()) { if (x[1] !== cat) { cat = x[1]; o.push(`<div class="gh">${cat.toUpperCase()}</div>`); } o.push(`<div class="gi snd"><button class="gbtn play" type="button" data-warn="${x[0]}" aria-label="Play: ${x[2].replace(/"/g, '&quot;')}">▶</button><div><b>${x[2]}</b><p>${x[4]}</p></div></div>`); }
+    return o.join('');
   }
-  return { play, auto, html, say, betty, bell, chime, tone };
+  return { play, auto, html, say, betty, bell, chime, tone, out };
 })();
