@@ -6,7 +6,10 @@
 <title>Flight Deck — ground systems simulator</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=B612:wght@400;700&family=B612+Mono:wght@400;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=11">
+<link rel="stylesheet" href="css/tokens.css?v=12">
+<link rel="stylesheet" href="css/style.css?v=12">
+<link rel="stylesheet" href="css/displays.css?v=12">
+<link rel="stylesheet" href="css/cdu.css?v=12">
 </head>
 <body>
 
@@ -46,22 +49,39 @@
       <button id="reset" title="Reset to cold and dark">↺ Cold &amp; dark</button>
       <button id="guideBtn" class="pri" title="Open the guide (G)">☰ Guide</button>
     </div>
+    <div class="annun" hidden>
+      <button id="annun-mw" class="annun-mw" type="button">MASTER WARN</button>
+      <button id="annun-mc" class="annun-mc" type="button">MASTER CAUT</button>
+    </div>
   </header>
 
   <div id="mhud" hidden></div>
+  <div id="alertbar" role="status" aria-live="polite" hidden></div>
   <main>
     <section id="cockpit">
       <nav id="areas"></nav>
       <div id="panels"></div>
     </section>
     <aside id="displays">
-      <div class="dcard" id="extcard"><h3>OUTSIDE VIEW <small>drag to orbit · scroll to zoom · every moving part follows the cockpit</small></h3><div id="v3d"></div><nav id="v3dbar"></nav><div id="ext-view"></div></div>
-      <div class="dcard screen"><h3 id="engTitle">ENGINE DISPLAY</h3><div id="engDisp"></div><div id="msgs"></div></div>
-      <div class="dcard screen"><h3>SYSTEM DISPLAY</h3><nav id="pageTabs"></nav><div id="sysDisp"></div></div>
-      <div class="dcard"><h3>LIVE METRICS <small>engineer's readout — always available</small></h3>
-        <div id="metrics"></div>
-        <nav id="chartTabs"></nav><canvas id="chart" width="880" height="300"></canvas>
-      </div>
+      <!-- upper DU: E/WD or EICAS (stream B owns #du-upper and #du-msgs contents) -->
+      <section class="dcard screen du du-up">
+        <h3 id="engTitle">ENGINE DISPLAY</h3>
+        <div id="du-upper"><div id="engDisp"></div></div>
+        <div id="du-msgs"><div id="msgs"></div></div>
+      </section>
+      <!-- lower DU: panes switched by UI.showPane(name) -->
+      <section id="du-lower" class="du du-lo">
+        <div id="pane-ext" class="pane" data-pane="ext">
+          <div class="dcard" id="extcard"><h3>OUTSIDE VIEW <small>drag to orbit · scroll to zoom · every moving part follows the cockpit</small></h3><div id="v3d"></div><nav id="v3dbar"></nav><div id="ext-view"></div></div>
+        </div>
+        <div id="pane-sd" class="pane dcard screen" data-pane="sd"><h3>SYSTEM DISPLAY</h3><div id="sdTabs"><nav id="pageTabs"></nav></div><div id="sysDisp"></div></div>
+        <div id="pane-data" class="pane dcard" data-pane="data"><h3>LIVE METRICS <small>engineer's readout — always available</small></h3>
+          <div id="metrics"></div>
+          <nav id="chartTabs"></nav><canvas id="chart" width="880" height="300"></canvas>
+        </div>
+        <div id="pane-cdu" class="pane" data-pane="cdu" hidden></div>
+        <div id="pane-chk" class="pane" data-pane="chk" hidden></div>
+      </section>
     </aside>
   </main>
 
@@ -80,15 +100,22 @@
   <div id="mmodal" hidden></div>
 </div>
 
+<!-- single modal root (UI.modal / UI.confirm); body-level so the hangar can use it too -->
+<div id="overlay" hidden></div>
+
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-<script src="js/core.js?v=11"></script>
-<script src="js/ac-airbus.js?v=11"></script>
-<script src="js/ac-boeing.js?v=11"></script>
-<script src="js/ac-fighters.js?v=11"></script>
-<script src="js/sounds.js?v=11"></script>
-<script src="js/fgmodel.js?v=11"></script>
-<script src="js/view3d.js?v=11"></script>
-<script src="js/missions.js?v=11"></script>
-<script src="js/ui.js?v=11"></script>
+<script src="js/core.js?v=12"></script>
+<script src="js/ac-airbus.js?v=12"></script>
+<script src="js/ac-boeing.js?v=12"></script>
+<script src="js/ac-fighters.js?v=12"></script>
+<script src="js/sounds.js?v=12"></script>
+<script src="js/fgmodel.js?v=12"></script>
+<script src="js/view3d.js?v=12"></script>
+<script src="js/displays.js?v=12"></script>
+<script src="js/ecl.js?v=12"></script>
+<script src="js/cdu.js?v=12"></script>
+<script src="js/missions.js?v=12"></script>
+<script src="js/about.js?v=12"></script>
+<script src="js/ui.js?v=12"></script>
 </body>
 </html>

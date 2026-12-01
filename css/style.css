@@ -54,6 +54,7 @@ main{flex:1;display:flex;min-height:0}
 #panels{flex:1;overflow:auto;padding:12px;background:#1a2028}
 .area{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-start}
 #displays{width:470px;flex:none;overflow:auto;border-left:1px solid var(--line);background:var(--bg2);padding:10px;display:flex;flex-direction:column;gap:10px}
+#du-lower{display:flex;flex-direction:column;gap:10px} /* step-0 contract: lower DU panes stack until the grid lands */
 @media(max-width:1100px){main{flex-direction:column;overflow:auto}#displays{width:auto;border-left:0;overflow:visible}#panels{overflow:visible}#sim{height:auto;min-height:100vh;overflow:visible}}
 
 /* ---------------- PANEL PLATES ---------------- */
