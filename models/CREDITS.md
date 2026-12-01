@@ -22,6 +22,8 @@ a `LICENSE`). The files were copied from the FGMEMBERS mirrors on GitHub.
 - The A380 "House" livery textures were copied next to the model files that reference them.
 - The AC3D geometry files are stored gzip-compressed (`*.ac.gz`) to keep downloads small; `gunzip`
   restores the original `.ac` byte for byte.
+- The two largest 787-9 textures (`BOE.png`, `wings.png`) were reduced to 256-colour PNGs (about 1.6 MB smaller);
+  nothing else about the images changed.
 - No geometry or animation was edited.
 
 ## Obligations
