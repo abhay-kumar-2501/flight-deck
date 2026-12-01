@@ -2,108 +2,160 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Flight Deck — ground systems simulator</title>
+<meta name="description" content="Bring six airliners and fighters to life from cold and dark. Every switch drives a live model of the electrical, pneumatic, hydraulic, fuel and engine systems.">
+<meta name="theme-color" content="#04070A">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Flight Deck — ground systems simulator">
+<meta property="og:description" content="Start an A350, A380, 747-400, 787, F-16 or F/A-18 from cold and dark, switch by switch, in the browser.">
+<meta property="og:url" content="https://abhay-kumar-2501.github.io/flight-deck/">
+<meta property="og:image" content="https://abhay-kumar-2501.github.io/flight-deck/assets/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=B612:wght@400;700&family=B612+Mono:wght@400;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/tokens.css?v=12">
 <link rel="stylesheet" href="css/style.css?v=12">
 <link rel="stylesheet" href="css/displays.css?v=12">
 <link rel="stylesheet" href="css/cdu.css?v=12">
+<script>
+  /* embed detection before first paint (UI.embed mirrors this) */
+  (function () { var e = false; try { e = new URLSearchParams(location.search).has('embed') || window.self !== window.top; } catch (x) { e = true; } if (e) document.documentElement.setAttribute('data-embed', ''); })();
+</script>
 </head>
 <body>
+<noscript><p class="noscript">Flight Deck is an interactive simulator and needs JavaScript.</p></noscript>
 
 <!-- ================= HANGAR (home) ================= -->
 <div id="home">
-  <header class="hero">
-    <div class="tag">GROUND SYSTEMS SIMULATOR</div>
-    <h1>Flight Deck</h1>
-    <p>Pick an aircraft, sit in a cold, dark cockpit and bring it to life. Every switch is wired into a live model of the
-       electrical, pneumatic, hydraulic, fuel and engine systems, with a 3D aircraft outside that moves with them. Then take on missions:
-       timed checkrides, engine fires, hot starts and a find-the-switch game.</p>
-    <div id="homerank"></div>
-    <div class="filters" id="filters"></div>
+  <header class="hstrip">
+    <div class="wm"><span class="wordmark">FLIGHT DECK</span><span class="htag">GROUND SYSTEMS SIMULATOR</span></div>
+    <div class="hright">
+      <span id="utc" class="utc" aria-label="UTC time"></span>
+      <span id="homerank" class="hrank"></span>
+      <button class="key" data-ui="about">ABOUT</button>
+    </div>
   </header>
+  <section class="intro">
+    <p>Pick an aircraft, sit in a cold, dark flight deck and bring every system to life, switch by switch.</p>
+    <button id="firstFlight" class="key key-pri">FIRST FLIGHT <span aria-hidden="true">▸</span></button>
+  </section>
+  <nav class="filters sk-row" id="filters" aria-label="Filter aircraft"></nav>
   <div id="cards"></div>
-  <footer class="foot">Engine and system behaviour is a physics-based model calibrated to published limits and type documentation.
-    It is a learning toy for enthusiasts — not a training device.</footer>
+  <footer class="foot">
+    <p>Engine and systems behaviour is a simplified model tuned by hand against publicly available figures. It is a learning toy for enthusiasts, not a training device, and is not affiliated with or endorsed by any manufacturer. Not for real-world use.</p>
+    <p>Not affiliated with or endorsed by any aircraft manufacturer.</p>
+    <p class="fmeta"><span>v12</span> · <button class="lnk" data-ui="about">Credits &amp; licences</button> · <button class="lnk" data-ui="keys">Keyboard shortcuts</button></p>
+  </footer>
 </div>
 
 <!-- ================= COCKPIT ================= -->
-<div id="sim" hidden>
+<div id="sim" hidden data-light="dusk">
   <header id="bar">
-    <button id="back" title="Back to the hangar">◂ Hangar</button>
+    <button id="back" class="key" title="Back to the hangar"><span aria-hidden="true">◂</span> <span class="lf">HANGAR</span></button>
     <div id="acname"></div>
-    <div class="env">
-      <label title="Outside air temperature. Hot days cost thrust and EGT margin.">OAT <input id="oat" type="number" min="-40" max="50" value="15"> °C</label>
-      <label title="Airfield elevation. Thin air means less thrust.">Elev <input id="elev" type="number" min="0" max="14000" step="500" value="0"> ft</label>
-      <label title="Fuel on board as % of capacity">Fuel <input id="fuelpct" type="range" min="2" max="100" value="45"><span id="fuelpctv">45%</span></label>
-      <label class="chk" title="Ground power unit plugged in"><input id="ext" type="checkbox" checked> Ground power</label>
-      <label class="chk" id="airwrap" title="Ground air-start cart connected to the pneumatic duct"><input id="air" type="checkbox"> Air cart</label>
-      <label title="Time acceleration (useful for IRS alignment)">Time <select id="rate"><option>1</option><option>2</option><option>5</option><option>10</option></select>×</label>
+    <div id="et" class="et" title="Elapsed sim time and time acceleration ( [ and ] )"></div>
+    <div class="annun">
+      <button id="annun-mw" class="annun-mw" type="button" title="Master warning — press to acknowledge (Space)">MASTER<br>WARN</button>
+      <button id="annun-mc" class="annun-mc" type="button" title="Master caution — press to acknowledge (Space)">MASTER<br>CAUT</button>
     </div>
-    <div class="acts">
-      <button id="snd" title="Engine and cockpit sound">🔇 Sound</button>
-      <button id="inspect" title="Inspect mode: click any control to read about it instead of operating it (I)">ⓘ Inspect</button>
-      <button id="missionBtn" class="pri2" title="Missions, failures and the switch hunt">🎯 Missions</button>
-      <button id="reset" title="Reset to cold and dark">↺ Cold &amp; dark</button>
-      <button id="guideBtn" class="pri" title="Open the guide (G)">☰ Guide</button>
-    </div>
-    <div class="annun" hidden>
-      <button id="annun-mw" class="annun-mw" type="button">MASTER WARN</button>
-      <button id="annun-mc" class="annun-mc" type="button">MASTER CAUT</button>
+    <nav class="kgrp" aria-label="Flight deck units">
+      <button class="key" id="chkBtn" title="Checklist (C)"><span class="lf">CHECKLIST</span><span class="sh">CHK</span></button>
+      <button class="key" id="cduBtn" title="Setup unit (E)"><span class="lf">CDU</span><span class="sh">CDU</span></button>
+      <button class="key" id="missionBtn" title="Missions, failures and the switch hunt (M)"><span class="lf">MISSIONS</span><span class="sh">MSN</span></button>
+      <button class="key" id="guideBtn" title="Find a control, warnings, aircraft data (G)"><span class="lf">GUIDE</span><span class="sh">GDE</span></button>
+    </nav>
+    <nav class="kgrp kgrp-r" aria-label="Flight deck settings">
+      <button class="key" id="snd" aria-pressed="false" title="Sound">SND</button>
+      <button class="key" id="ltBtn" title="Panel lighting: day, dusk, night (L)">LT <b class="ltVal">DUSK</b></button>
+    </nav>
+    <a id="openFull" class="key" target="_blank" rel="noopener" title="Open Flight Deck in a new tab">OPEN FULL <span aria-hidden="true">↗</span></a>
+    <div class="morewrap">
+      <button class="key" id="moreBtn" aria-haspopup="menu" aria-expanded="false" aria-controls="moreMenu" title="More">⋯</button>
+      <div id="moreMenu" role="menu" hidden>
+        <button role="menuitem" class="fold" data-ui="chk">CHECKLIST <kbd>C</kbd></button>
+        <button role="menuitem" class="fold" data-ui="cdu">CDU <kbd>E</kbd></button>
+        <button role="menuitem" class="fold" data-ui="msn">MISSIONS <kbd>M</kbd></button>
+        <button role="menuitem" class="fold" data-ui="guide">GUIDE <kbd>G</kbd></button>
+        <button role="menuitem" class="fold" data-ui="snd">SOUND <b class="sndVal">OFF</b></button>
+        <button role="menuitem" class="fold" data-ui="lt">LIGHTING <b class="ltVal">DUSK</b></button>
+        <button role="menuitem" id="inspect" data-ui="inspect">INSPECT MODE <kbd>I</kbd></button>
+        <div class="mrow" role="group" aria-label="Display brightness"><span>BRT</span><button data-ui="brt-" aria-label="Dimmer">−</button><b id="brtVal">100</b><button data-ui="brt+" aria-label="Brighter">+</button></div>
+        <div class="mrow" role="group" aria-label="Volume"><span>VOL</span><button data-ui="vol-" aria-label="Quieter">−</button><b id="volVal">2</b><button data-ui="vol+" aria-label="Louder">+</button></div>
+        <button role="menuitem" id="reset" data-ui="reset">COLD &amp; DARK RESET</button>
+        <button role="menuitem" data-ui="keys">SHORTCUTS <kbd>?</kbd></button>
+        <button role="menuitem" data-ui="about">ABOUT &amp; CREDITS</button>
+      </div>
     </div>
   </header>
 
   <div id="mhud" hidden></div>
+  <div id="viewSw" class="sk-row" role="tablist" aria-label="View">
+    <button role="tab" data-view="panel" class="sk on" aria-selected="true">PANEL</button>
+    <button role="tab" data-view="displays" class="sk" aria-selected="false">DISPLAYS</button>
+  </div>
   <div id="alertbar" role="status" aria-live="polite" hidden></div>
+  <div id="bestNote" hidden><span>Best on a larger screen.</span><button class="lnk" data-ui="bestx">DISMISS</button></div>
   <main>
     <section id="cockpit">
-      <nav id="areas"></nav>
+      <nav id="areas" class="sk-row" aria-label="Panel areas"></nav>
       <div id="panels"></div>
     </section>
     <aside id="displays">
       <!-- upper DU: E/WD or EICAS (stream B owns #du-upper and #du-msgs contents) -->
-      <section class="dcard screen du du-up">
-        <h3 id="engTitle">ENGINE DISPLAY</h3>
-        <div id="du-upper"><div id="engDisp"></div></div>
-        <div id="du-msgs"><div id="msgs"></div></div>
+      <section class="du du-up bezel">
+        <h3 class="du-h" id="engTitle">ENGINE DISPLAY</h3>
+        <div id="du-upper" class="glass"><div id="engDisp"></div></div>
+        <div id="du-msgs" class="glass"><div id="msgs"></div></div>
       </section>
       <!-- lower DU: panes switched by UI.showPane(name) -->
-      <section id="du-lower" class="du du-lo">
-        <div id="pane-ext" class="pane" data-pane="ext">
-          <div class="dcard" id="extcard"><h3>OUTSIDE VIEW <small>drag to orbit · scroll to zoom · every moving part follows the cockpit</small></h3><div id="v3d"></div><nav id="v3dbar"></nav><div id="ext-view"></div></div>
+      <section id="du-lower" class="du du-lo bezel">
+        <nav id="duTabs" class="sk-row" role="tablist" aria-label="Lower display">
+          <button class="sk" role="tab" data-pane="ext" title="Outside view (X)">EXT</button>
+          <button class="sk" role="tab" data-pane="sd" title="System display (S)">SD</button>
+          <button class="sk" role="tab" data-pane="data" title="Engineer's data (D)">DATA</button>
+          <button class="sk" role="tab" data-pane="cdu" title="Setup unit (E)">CDU</button>
+          <button class="sk" role="tab" data-pane="chk" title="Checklist (C)">CHK</button>
+          <button class="sk" role="tab" data-pane="guide" title="Guide (G)">GUIDE</button>
+        </nav>
+        <div class="du-body">
+          <div id="pane-ext" class="pane" data-pane="ext">
+            <div id="extcard"><div class="ext-hint">DRAG TO ORBIT · CLICK, THEN SCROLL TO ZOOM</div><div id="v3d"></div><nav id="v3dbar"></nav><div id="ext-view"></div></div>
+          </div>
+          <div id="pane-sd" class="pane glass" data-pane="sd"><div id="sdTabs"><nav id="pageTabs"></nav></div><div id="sysDisp"></div></div>
+          <div id="pane-data" class="pane glass" data-pane="data">
+            <div id="metrics"></div>
+            <nav id="chartTabs"></nav><canvas id="chart" width="880" height="300"></canvas>
+          </div>
+          <div id="pane-cdu" class="pane" data-pane="cdu"></div>
+          <div id="pane-chk" class="pane" data-pane="chk"></div>
+          <aside id="guide" class="pane" data-pane="guide" aria-label="Guide">
+            <div class="ghead"><b>GUIDE</b><button id="guideClose" class="key" aria-label="Close guide">CLOSE</button></div>
+            <nav id="gtabs" class="sk-row"><button class="sk on" data-g="find">FIND</button><button class="sk" data-g="warn">WARNINGS</button><button class="sk" data-g="facts">AIRCRAFT DATA</button></nav>
+            <div id="g-find" class="gpane">
+              <input id="gsearch" type="search" placeholder="Search: APU, beacon, fuel pump…  ( / )" autocomplete="off" aria-label="Find a control">
+              <div id="gresults"></div>
+            </div>
+            <div id="g-warn" class="gpane" hidden></div>
+            <div id="g-facts" class="gpane" hidden></div>
+          </aside>
         </div>
-        <div id="pane-sd" class="pane dcard screen" data-pane="sd"><h3>SYSTEM DISPLAY</h3><div id="sdTabs"><nav id="pageTabs"></nav></div><div id="sysDisp"></div></div>
-        <div id="pane-data" class="pane dcard" data-pane="data"><h3>LIVE METRICS <small>engineer's readout — always available</small></h3>
-          <div id="metrics"></div>
-          <nav id="chartTabs"></nav><canvas id="chart" width="880" height="300"></canvas>
-        </div>
-        <div id="pane-cdu" class="pane" data-pane="cdu" hidden></div>
-        <div id="pane-chk" class="pane" data-pane="chk" hidden></div>
       </section>
     </aside>
   </main>
-
-  <aside id="guide">
-    <div class="ghead"><b>GUIDE</b><button id="guideClose">✕</button></div>
-    <nav id="gtabs"><button data-g="find" class="on">Find a control</button><button data-g="proc">Procedures</button><button data-g="warn">Warnings</button><button data-g="facts">Aircraft data</button></nav>
-    <div id="g-find" class="gpane">
-      <input id="gsearch" type="search" placeholder="Search: e.g. APU, beacon, fuel pump, hydraulic… ( / )" autocomplete="off">
-      <div id="gresults"></div>
-    </div>
-    <div id="g-proc" class="gpane" hidden></div>
-    <div id="g-warn" class="gpane" hidden></div>
-    <div id="g-facts" class="gpane" hidden></div>
-  </aside>
-  <div id="toasts"></div>
-  <div id="mmodal" hidden></div>
+  <div id="coach" hidden role="region" aria-label="First flight"></div>
+  <div id="toasts" aria-live="polite"></div>
+  <div id="sr-live" class="sr-only" aria-live="polite"></div>
 </div>
 
 <!-- single modal root (UI.modal / UI.confirm); body-level so the hangar can use it too -->
 <div id="overlay" hidden></div>
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js" integrity="sha384-CI3ELBVUz9XQO+97x6nwMDPosPR5XvsxW2ua7N1Xeygeh1IxtgqtCkGfQY9WWdHu" crossorigin="anonymous"></script>
 <script src="js/core.js?v=12"></script>
 <script src="js/ac-airbus.js?v=12"></script>
 <script src="js/ac-boeing.js?v=12"></script>
