@@ -490,22 +490,22 @@ function showKeys() { UI.modal(`<h2>Keyboard shortcuts</h2><table class="keys">$
 
 /* ---------------- KEYBOARD ---------------- */
 document.addEventListener('keydown', e => {
-  const layer = openLayer();
+  const layer = openLayer(), tg = e.target instanceof Element ? e.target : document.body;
   if (e.key === 'Escape') {
     // only consume Esc when something inside is open, so a host dialog can still close
     if (!$('#overlay').hidden) { e.preventDefault(); UI.closeModal(); }
     else if (!$('#moreMenu').hidden) { e.preventDefault(); closeMenu(); $('#moreBtn').focus(); }
-    else if (e.target.matches('input,select,textarea')) { e.preventDefault(); e.target.blur(); }
+    else if (tg.matches('input,select,textarea')) { e.preventDefault(); tg.blur(); }
     else if (UI.guideOpen && !$('#sim').hidden) { e.preventDefault(); setGuide(false); }
     return;
   }
   if (e.key === 'Tab' && layer) { trapTab(e, layer); return; }
   if (layer || UI.keysOff || e.metaKey || e.ctrlKey || e.altKey) return;
-  if (e.target.matches('input,select,textarea,[contenteditable]') || e.target.closest('#pane-cdu')) return;
+  if (tg.matches('input,select,textarea,[contenteditable]') || tg.closest('#pane-cdu')) return;
   if (e.key === '?') { e.preventDefault(); showKeys(); return; }
   if ($('#sim').hidden) return;
   const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
-  if (k === ' ') { if (e.target.closest('button,a,[tabindex],.ctl')) return; if (ackMaster()) e.preventDefault(); return; }
+  if (k === ' ') { if (tg.closest('button,a,[tabindex],.ctl')) return; if (ackMaster()) e.preventDefault(); return; }
   if (/^[1-9]$/.test(k)) { const a = Sim.ac.areas[+k - 1]; if (a) showArea(a.name); return; }
   const map = { x: () => UI.showPane('ext', { reveal: true }), s: () => UI.showPane('sd', { reveal: true }), d: () => UI.showPane('data', { reveal: true }), e: ACTIONS.cdu, c: ACTIONS.chk, m: ACTIONS.msn, g: ACTIONS.guide, i: ACTIONS.inspect, l: ACTIONS.lt, '[': () => stepRate(-1), ']': () => stepRate(1), '/': () => Guide.open('find', true) };
   if (map[k]) { e.preventDefault(); map[k](); }
