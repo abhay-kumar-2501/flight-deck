@@ -64,9 +64,9 @@ const View3D = (() => {
   let R, scene, cam, root, parts, box, raf = 0, last = 0, tod = 0, glowTex, sun, hemi, spot, beaconL, views = {}, cur = '', dim;
   const orbit = { r: 100, th: 0.8, ph: 1.2, t: null }, goal = { r: 100, th: 0.8, ph: 1.2, t: null };
   const D2R = Math.PI / 180;
-  const TOD = [{ n: '☀ Day', bg: 0xb4d0ec, hemi: 0.14, sun: 2.0, sc: 0xfff1dc, top: '#1f58ab', hor: '#b4d0ec', gnd: '#5d6165', ex: 0.74 },
-    { n: '🌇 Dusk', bg: 0xd99a68, hemi: 0.1, sun: 1.5, sc: 0xff9a4a, top: '#1c2148', hor: '#f0a060', gnd: '#3c3836', ex: 0.85 },
-    { n: '🌙 Night', bg: 0x070b14, hemi: 0.05, sun: 0.12, sc: 0x8fa6d8, top: '#02040a', hor: '#0c1422', gnd: '#05070a', ex: 1.1 }];
+  const TOD = [{ n: 'DAY', bg: 0xb4d0ec, hemi: 0.14, sun: 2.0, sc: 0xfff1dc, top: '#1f58ab', hor: '#b4d0ec', gnd: '#5d6165', ex: 0.74 },
+    { n: 'DUSK', bg: 0xd99a68, hemi: 0.1, sun: 1.5, sc: 0xff9a4a, top: '#1c2148', hor: '#f0a060', gnd: '#3c3836', ex: 0.85 },
+    { n: 'NIGHT', bg: 0x070b14, hemi: 0.05, sun: 0.12, sc: 0x8fa6d8, top: '#02040a', hor: '#0c1422', gnd: '#05070a', ex: 1.1 }];
   /** procedural sky: used as the background and, through PMREM, as the reflection environment for the paint */
   function sky(i) {
     if (SKY[i]) return SKY[i];
@@ -398,11 +398,13 @@ const View3D = (() => {
     const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), gr = g.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.18, 'rgba(255,255,255,.75)'); gr.addColorStop(0.5, 'rgba(255,255,255,.14)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
     glowTex = new T.CanvasTexture(c);
     cam = new T.PerspectiveCamera(30, 2, 0.3, 2500);
-    const el = R.domElement; let drag = null;
-    el.addEventListener('pointerdown', e => { drag = [e.clientX, e.clientY]; el.setPointerCapture(e.pointerId); cur = ''; markView(); });
+    const el = R.domElement; let drag = null, armed = false;
+    el.addEventListener('pointerdown', e => { armed = true; drag = [e.clientX, e.clientY]; el.setPointerCapture(e.pointerId); cur = ''; markView(); });
     el.addEventListener('pointermove', e => { if (!drag) return; goal.th -= (e.clientX - drag[0]) * 0.008; goal.ph = clamp(goal.ph - (e.clientY - drag[1]) * 0.006, 0.08, 1.56); drag = [e.clientX, e.clientY]; });
     el.addEventListener('pointerup', () => drag = null); el.addEventListener('pointercancel', () => drag = null);
-    el.addEventListener('wheel', e => { e.preventDefault(); goal.r = clamp(goal.r * (e.deltaY > 0 ? 1.12 : 0.89), 1.5, 400); }, { passive: false });
+    el.addEventListener('pointerleave', () => { armed = false; });
+    // The wheel only zooms once the user has clicked or dragged in the view; until then it scrolls the page/pane as usual.
+    el.addEventListener('wheel', e => { if (!armed) return; e.preventDefault(); goal.r = clamp(goal.r * (e.deltaY > 0 ? 1.12 : 0.89), 1.5, 400); }, { passive: false });
     new ResizeObserver(resize).observe(box);
   }
   function resize() { if (!R || !box.clientWidth) return; R.setSize(box.clientWidth, box.clientHeight, false); cam.aspect = box.clientWidth / box.clientHeight; cam.updateProjectionMatrix(); }
@@ -420,7 +422,7 @@ const View3D = (() => {
     g.strokeStyle = '#1c1c1c'; g.lineWidth = 12; g.beginPath(); g.moveTo(512, 0); g.lineTo(512, 1024); g.stroke(); g.strokeStyle = '#e3b21c'; g.lineWidth = 6; g.beginPath(); g.moveTo(512, 0); g.lineTo(512, 1024); g.stroke();
     return new T.CanvasTexture(c);
   }
-  function setTod(i) { tod = i; const t = BP ? { n: '', bg: 0x050d18, hemi: 1.15, sun: 0.9, sc: 0xcfe8ff } : TOD[i]; if (BP) { scene.background = new T.Color(t.bg); scene.environment = null; R.toneMappingExposure = 1; } else { const k = sky(i); scene.background = k.bg; scene.environment = k.env; R.toneMappingExposure = t.ex; }
+  function setTod(i) { tod = clamp(i | 0, 0, TOD.length - 1); i = tod; if (!scene || !hemi) return; const t = BP ? { n: '', bg: 0x050d18, hemi: 1.15, sun: 0.9, sc: 0xcfe8ff } : TOD[i]; if (BP) { scene.background = new T.Color(t.bg); scene.environment = null; R.toneMappingExposure = 1; } else { const k = sky(i); scene.background = k.bg; scene.environment = k.env; R.toneMappingExposure = t.ex; }
     scene.fog = new T.Fog(t.bg, BP ? 250 : 500, BP ? 900 : 2200); hemi.intensity = t.hemi; sun.intensity = t.sun; sun.color.set(t.sc); const b = $('#v3dtod'); if (b) { b.textContent = t.n; b.hidden = BP; } }
   function markView() { $$('#v3dbar [data-view]').forEach(b => b.classList.toggle('on', b.dataset.view === cur)); }
   function setView(n, snap) { const v = views[n]; if (!v) return; cur = n; goal.r = v.r; goal.th = v.th; goal.ph = v.ph; goal.t = new T.Vector3(...v.t); if (snap) { orbit.r = v.r; orbit.th = v.th; orbit.ph = v.ph; orbit.t = goal.t.clone(); } markView(); }
@@ -440,15 +442,22 @@ const View3D = (() => {
       gt.encoding = T.sRGBEncoding; gt.anisotropy = 16;
       const gnd = new T.Mesh(new T.PlaneGeometry(2400, 2400), BP ? new T.MeshBasicMaterial({ map: gt }) : new T.MeshStandardMaterial({ map: gt, roughness: 0.93, metalness: 0, envMapIntensity: 0.35 })); gnd.receiveShadow = !BP; gt.repeat.set(BP ? 8 : 10, BP ? 8 : 10); gnd.rotation.x = -Math.PI / 2; scene.add(gnd);
       if (ac.id === 'f16') buildF16(ac); else if (ac.id === 'f18') buildF18(ac); else buildAirliner(ac.id, ac);
-      $('#v3dbar').innerHTML = Object.keys(views).map(n => `<button data-view="${n}">${n}</button>`).join('') + `<span style="flex:1"></span><button id="v3dstyle" title="Switch between the technical blueprint and the painted model">${BP ? '◼ Realistic' : '◫ Blueprint'}</button><button id="v3dtod"></button><button id="v3dbig" title="Enlarge the 3D view">⤢</button>`;
+      $('#v3dbar').innerHTML = Object.keys(views).map(n => `<button data-view="${n}">${n}</button>`).join('') + `<span style="flex:1"></span><button id="v3dstyle" title="Switch between the technical blueprint and the painted model">${BP ? 'REALISTIC' : 'BLUEPRINT'}</button><button id="v3dtod"></button><button id="v3dbig" title="Enlarge the 3D view">EXPAND</button>`;
       setTod(tod); if (keep && orbit.t) markView(); else setView('Overview', true); resize();
       fg = null; const mine = root;
       if (!BP && typeof FGModel !== 'undefined' && FGModel.has(ac.id)) FGModel.attach(ac.id, dim.L, fgProp).then(r => { if (r && root === mine) useModel(r); }).catch(e => console.warn('FlightGear model not used', e));
-      cancelAnimationFrame(raf); last = performance.now(); raf = requestAnimationFrame(loop);
+      stopped = false; run();
       return true;
     } catch (e) { console.error('3D view failed', e); return false; }
   }
-  function stop() { cancelAnimationFrame(raf); raf = 0; }
+  /* Render-loop lifecycle. `stopped` = no aircraft view is shown (hangar); `paused` = tab hidden. */
+  let stopped = false, paused = document.hidden;
+  const run = () => { cancelAnimationFrame(raf); raf = 0; if (stopped || paused || !R) return; last = performance.now(); raf = requestAnimationFrame(loop); };
+  function stop() { stopped = true; cancelAnimationFrame(raf); raf = 0; }
+  function pause() { paused = true; cancelAnimationFrame(raf); raf = 0; }
+  function resume() { paused = false; run(); }                 // `last` is reset, so there is no time jump
+  document.addEventListener('visibilitychange', () => document.hidden ? pause() : resume());
+  addEventListener('pagehide', pause); addEventListener('pageshow', () => { if (!document.hidden) resume(); });
   const ease = (o, k, to, dt, rate = 2) => { o[k] += clamp(to - o[k], -dt * rate, dt * rate); return o[k]; };
 
   function loop(now) {
@@ -500,5 +509,5 @@ const View3D = (() => {
     if (e.target.id === 'v3dstyle') { BP = !BP; try { localStorage.setItem('fd_style2', BP ? 'bp' : 'real'); } catch (x) { } const c = cur; load(Sim.ac, true); cur = c; markView(); return; }
     if (e.target.id === 'v3dbig') { $('#extcard').classList.toggle('big'); setTimeout(resize, 30); }
   });
-  return { load, stop, setView, ok: () => !!raf };
+  return { load, stop, pause, resume, setView, setTod, ok: () => !!raf };
 })();
