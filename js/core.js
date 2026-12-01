@@ -47,7 +47,7 @@ const Sim = {
         oilP: 0, oilT: 15, vib: 0, thr: 0, thrPct: 0, ab: 0, noz: sp.nozIdle || 0, lightT: 0, hot: false, hung: false,
         noStart: '', fuelP: false, rev: false, stActive: false, ran: false })),
       flap: 0, spd: 0, brk: 3000, irs: (sys.irs || []).map(() => ({ st: 'off', t: 0 })),
-      lt: {}, fl: {}, av: {}, lamp: {}, latched: {}, pressed: {}, msgs: [], mw: false, mc: false, seen: new Set(),
+      lt: {}, fl: {}, av: {}, lamp: {}, latched: {}, pressed: {}, msgs: [], mw: false, mc: false, seen: new Set(), newAlerts: new Set(), msgT0: new Map(),
       fail: {}, agentFor: {}, bell: false, pumpsOn: 0, lampTest: 0, fireTest: 0, toTest: 0, page: ac.pages[0], toasts: [], hist: [], histT: 0, chime: 0,
     };
     for (const tk of sys.fuel.tanks) S.tank[tk.k] = tk.cap * (tk.q ?? 0.45);
@@ -87,8 +87,8 @@ const Sim = {
       if ([].concat(c.need).some(r => this.on(r))) { for (const r of [].concat(c.need)) if (this.on(r)) S.agentFor[r] = S.t; S.latched[id] = c.lampCol || 'a'; this.note(c.needOk || 'Discharged.'); }
       else this.note(c.needMsg || 'Not armed.');
     }
-    if (ev === 'mw') S.mw = false;
-    else if (ev === 'mc') S.mc = false;
+    if (ev === 'mw') this.ack('w');
+    else if (ev === 'mc') { this.ack('c'); if (!this.ac.sys.mw && !this.C.mw) this.ack('w'); } // no MASTER WARN fitted: CAUTION resets both
     else if (ev === 'lampTest') S.lampTest = 4;
     else if (ev === 'fireTest') { S.fireTest = 5; S.chime = 2; }
     else if (ev === 'toConfig') S.toTest = 8;
@@ -96,6 +96,14 @@ const Sim = {
     else if (ev.startsWith('page:')) S.page = ev.slice(5);
     else if (ev.startsWith('note:')) this.note(ev.slice(5));
     this.ac.ev && this.ac.ev[id] && this.ac.ev[id](S, V, this);
+  },
+
+  /** acknowledge alerts of one level ('w' or 'c'): turns the master lamp off and
+      un-boxes that level's lines. Alert metadata only: no system state changes. */
+  ack(level) {
+    const S = this.S; if (!S) return;
+    if (level === 'w') S.mw = false; else if (level === 'c') S.mc = false;
+    for (const x of S.msgs) if (x.l === level) S.newAlerts.delete(x.t);
   },
 
   tick(dtReal) {
@@ -373,7 +381,7 @@ const Sim = {
   messages() {
     const { S, V, ac } = this, sys = ac.sys, sp = sys.eng.spec, E = S.elec, m = [];
     const P = (l, t) => m.push({ l, t }), nm = i => sys.eng.names[i], EN = sys.eng.n > 1 ? 'ENG ' : 'ENGINE';
-    if (!E.dc) { S.msgs = []; S.seen.clear(); return; }
+    if (!E.dc) { S.msgs = []; S.seen.clear(); S.newAlerts.clear(); S.msgT0.clear(); return; }
     const anyRun = S.eng.some(e => e.lit && !e.starting);
     if (S.fireTest > 0) P('w', 'FIRE WARNING TEST');
     S.eng.forEach((e, i) => {
@@ -422,8 +430,13 @@ const Sim = {
     ac.msgs && ac.msgs(S, V, P, this);
     // master warning / caution
     const now = new Set();
-    for (const x of m) if (x.l === 'w' || x.l === 'c') { now.add(x.t); if (!S.seen.has(x.t)) { if (x.l === 'w') S.mw = true; else S.mc = true; S.chime = x.l === 'w' ? 2 : 1; } }
+    for (const x of m) if (x.l === 'w' || x.l === 'c') { now.add(x.t); if (!S.seen.has(x.t)) { if (x.l === 'w') S.mw = true; else S.mc = true; S.chime = x.l === 'w' ? 2 : 1; S.newAlerts.add(x.t); } }
     S.seen = now;
+    for (const t of S.newAlerts) if (!now.has(t)) S.newAlerts.delete(t);
+    // first-seen sim time per line, so displays can order and box new alerts
+    const t0 = new Map();
+    for (const x of m) { x.t0 = S.msgT0.get(x.t) ?? S.t; t0.set(x.t, x.t0); }
+    S.msgT0 = t0;
     if (![...now].length) { S.mw = false; S.mc = false; }
     const ord = { w: 0, c: 1, i: 2, g: 3 };
     S.msgs = m.sort((a, b) => ord[a.l] - ord[b.l]);
