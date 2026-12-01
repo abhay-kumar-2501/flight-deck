@@ -1,1 +1,61 @@
-/* cdu.css - owned by stream C (Flight Deck spec section 5). Stub from the step-0 contract commit. */
+/* ============================================================
+   Flight Deck — CDU setup unit, electronic checklist, missions and
+   debrief (stream C). Glass colours are tokens with fixed meaning:
+   cyan = selectable / action, green = normal / done, amber = caution,
+   red = limit exceeded, white = read-only value, dim = labels.
+   Containers (#pane-cdu, #pane-chk, #mhud, the modal shell) belong to
+   the shell; this file styles only what is inside them.
+   ============================================================ */
+
+/* ---------- shared keys ---------- */
+.msn-key, .ecl-key, .ck {
+  font: 700 var(--fs-legend, 10px)/1 var(--mono); letter-spacing: var(--track-legend, .08em); text-transform: uppercase;
+  min-height: 28px; padding: 0 12px; border: 1px solid var(--g-cyan); border-radius: var(--r-glass, 2px);
+  background: transparent; color: var(--g-cyan); cursor: pointer;
+}
+.msn-key:hover, .ecl-key:hover, .ck:hover { background: color-mix(in srgb, var(--g-cyan) 14%, transparent); }
+.msn-key.pri { background: color-mix(in srgb, var(--g-cyan) 18%, transparent); }
+.msn-key:disabled, .ecl-key:disabled, .ck:disabled { color: var(--g-off); border-color: var(--g-line); background: transparent; cursor: default; }
+.msn button:focus-visible, .cdu button:focus-visible, .ecl button:focus-visible, #mhud button:focus-visible, .cdu input:focus-visible, .dbf-link input:focus-visible {
+  outline: 2px solid var(--g-cyan); outline-offset: 2px;
+}
+
+/* ---------- electronic checklist ---------- */
+.ecl { background: var(--g-bg2); border: 1px solid var(--g-line); border-radius: var(--r-glass, 2px); padding: 10px; color: var(--g-white); font-family: var(--mono); }
+.ecl-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.ecl-title { font: 700 var(--fs-value, 15px)/1 var(--mono); letter-spacing: var(--track-legend, .08em); }
+.ecl-note { font-size: var(--fs-legend, 10px); color: var(--g-dim); letter-spacing: var(--track-legend, .08em); text-transform: uppercase; }
+.ecl-tabs { display: flex; flex-wrap: wrap; gap: 4px; margin: 8px 0; }
+.ecl-tab { display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto; column-gap: 6px; text-align: left; min-width: 0; max-width: 100%;
+  background: transparent; border: 1px solid var(--g-line); border-radius: var(--r-glass, 2px); padding: 4px 8px; color: var(--g-dim); cursor: pointer; font-family: var(--mono); }
+.ecl-tab .n { grid-row: 1 / 3; align-self: center; font-size: var(--fs-value, 15px); color: var(--g-white); }
+.ecl-tab .nm { font-size: var(--fs-legend, 10px); letter-spacing: var(--track-legend, .08em); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 130px; }
+.ecl-tab .ct { font-size: var(--fs-legend, 10px); color: var(--g-dim); font-variant-numeric: tabular-nums; }
+.ecl-tab:hover { border-color: var(--g-cyan); }
+.ecl-tab.on { border-color: var(--g-cyan); color: var(--g-white); }
+.ecl-tab.full .ct { color: var(--g-green); }
+.ecl-tab:focus-visible { outline: 2px solid var(--g-cyan); outline-offset: 2px; }
+.ecl-name { margin: 6px 0; font: 700 var(--fs-body, 13px)/1.3 var(--mono); color: var(--g-white); }
+.ecl-items { list-style: none; margin: 0; padding: 0; max-height: min(46vh, 440px); overflow: auto; border-top: 1px solid var(--g-line); }
+.ecl-items li { display: flex; align-items: flex-start; gap: 8px; padding: 6px 6px 6px 8px; border-bottom: 1px solid var(--g-line); font: 400 var(--fs-body-sm, 12px)/1.45 var(--mono); position: relative; }
+.ecl-items .mk { flex: none; width: 14px; height: 14px; margin-top: 2px; border: 1px solid var(--g-dim); border-radius: 1px; }
+.ecl-items .tx { flex: 1; min-width: 0; color: var(--g-white); }
+.ecl-items .tx i { font-style: normal; color: var(--g-dim); font-size: var(--fs-legend, 10px); letter-spacing: var(--track-legend, .08em); }
+.ecl-items .tag { flex: none; font-size: var(--fs-legend, 10px); letter-spacing: var(--track-legend, .08em); color: var(--g-green); min-width: 26px; text-align: right; margin-top: 2px; }
+.ecl-items .ib { flex: none; display: flex; gap: 4px; }
+.ecl-items .ib button { font: 700 var(--fs-legend, 10px)/1 var(--mono); letter-spacing: var(--track-legend, .08em); background: transparent; color: var(--g-cyan); border: 1px solid var(--g-line); border-radius: var(--r-glass, 2px); min-height: 22px; padding: 0 7px; cursor: pointer; }
+.ecl-items .ib button:hover { border-color: var(--g-cyan); }
+.ecl-items li.done .mk { border-color: var(--g-green); }
+.ecl-items li.done .mk::after { content: ''; display: block; width: 4px; height: 8px; margin: 1px 0 0 4px; border: solid var(--g-green); border-width: 0 2px 2px 0; transform: rotate(40deg); }
+.ecl-items li.done .tx { color: var(--g-green); }
+.ecl-items li.ovrd .mk { border-color: var(--g-white); }
+.ecl-items li.ovrd .mk::after { content: ''; display: block; width: 8px; height: 2px; background: var(--g-white); margin: 5px 0 0 2px; }
+.ecl-items li.ovrd .tx, .ecl-items li.ovrd .tag { color: var(--g-white); }
+.ecl-items li.cur { background: color-mix(in srgb, var(--g-cyan) 10%, transparent); }
+.ecl-items li.cur::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: var(--g-cyan); }
+.ecl-items li.cur .mk { border-color: var(--g-cyan); }
+.ecl-items li.cur .tx { color: var(--g-cyan); }
+.ecl-banner { margin-top: 8px; padding: 8px; text-align: center; border: 1px solid var(--g-green); color: var(--g-green); font: 700 var(--fs-body, 13px)/1 var(--mono); letter-spacing: var(--track-tag, .2em); }
+.ecl-banner[hidden], .ecl-key[hidden], .cdu-link[hidden], .dbf-link[hidden] { display: none; }
+.ecl-keys { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+
