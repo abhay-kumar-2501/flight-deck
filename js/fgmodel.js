@@ -12,6 +12,9 @@ const FGModel = (() => {
   const T = window.THREE;
   const CFG = { a380: 'XML/A380.xml', a350: 'Models/A350XWB-900.xml', b744: 'Models/747-400.xml', b789: 'Models/787-9.xml', f16: 'Models/F-16.xml', f18: 'Models/f18.xml' };
   const SKIP = /flightdeck|cockpit|pushback|goldhofert|services|effects|contrail|lights\/|light-cone|strobe|beacon|armament|stores|weapons|pilot|cabin|smoke|fog|eicas|chute|chock|\/hud|tanker/i;
+  /* Files the models refer to that we deliberately do not ship (3DS-only parts, shared engine/ground
+     data, cockpit and effect textures). They are skipped before any request is made, so nothing 404s. */
+  const NOT_SHIPPED = /\.3ds$|\/engines\/|\/ground\/|cockpit|\/effects\//i;
   const texCache = {};
   const f2a = (x, y, z) => new T.Vector3(x, z, -y);          // FlightGear model axes (x aft, y right, z up) -> AC3D axes
   const kids = (el, n) => el ? [...el.children].filter(c => c.nodeName === n) : [];
@@ -19,6 +22,7 @@ const FGModel = (() => {
 
   function texture(url) {
     if (/\.rgba?$/i.test(url)) url += '.png';
+    if (NOT_SHIPPED.test(url)) return null;
     if (texCache[url]) return texCache[url];
     const t = new T.TextureLoader().load(url, undefined, undefined, () => { t.userData.failed = true; (t.userData.mats || []).forEach(m => { m.map = null; m.needsUpdate = true; }); });
     t.encoding = T.sRGBEncoding; t.anisotropy = 8; t.wrapS = t.wrapT = T.RepeatWrapping; t.userData = { mats: [] };
@@ -35,7 +39,7 @@ const FGModel = (() => {
       const m = mats[mi] || mats[0] || { rgb: [1, 1, 1], emis: [0, 0, 0], spec: 0.2, shi: 10, trans: 0 }, glass = m.trans > 0.02;
       const mat = new T.MeshPhysicalMaterial({ color: new T.Color(m.rgb[0], m.rgb[1], m.rgb[2]).convertSRGBToLinear(), roughness: glass ? 0.05 : clamp(0.62 - m.shi / 128 * 0.4 - m.spec * 0.1, 0.22, 0.8), metalness: glass ? 0.6 : 0.12,
         clearcoat: glass ? 1 : tex ? 0.55 : 0.2, clearcoatRoughness: 0.12, envMapIntensity: 0.65, side: T.DoubleSide, transparent: glass, opacity: glass ? Math.max(0.25, 1 - m.trans) : 1, alphaTest: glass ? 0 : 0.08 });
-      if (tex) { const t = texture(new URL(tex, base).href); if (!t.userData.failed) { mat.map = t; t.userData.mats.push(mat); } }
+      if (tex) { const t = texture(new URL(tex, base).href); if (t && !t.userData.failed) { mat.map = t; t.userData.mats.push(mat); } }
       return cache[key] = mat;
     };
     function obj() {
@@ -86,9 +90,10 @@ const FGModel = (() => {
   function resolve(path, dir, home) {
     path = path.trim();
     const m = path.match(/^\/?Aircraft\/[^/]+\/(.+)$/);
-    if (m) return home + m[1];
-    if (/^\/?(Models|Aircraft)\//.test(path)) return null;      // shared FlightGear data we do not ship
-    return new URL(path, dir).href;
+    let url = null;
+    if (m) url = home + m[1];
+    else if (!/^\/?(Models|Aircraft)\//.test(path)) url = new URL(path, dir).href;   // else: shared FlightGear data we do not ship
+    return url && !NOT_SHIPPED.test('/' + url.slice(home.length)) ? url : null;
   }
   async function loadAny(url, ctx, overlay) {
     try {
