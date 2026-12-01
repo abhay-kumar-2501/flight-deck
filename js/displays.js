@@ -22,8 +22,6 @@ const Displays = (() => {
 
   let ac = null, up = null, msg = null, sd = null, data = null;
   let raf = 0, last = 0, lastSd = 0, lastData = 0, lastChart = 0, chartK = 0;
-  const vis = { sd: true, data: true };
-  let io = null;
 
   /* ---------------- small DOM helpers ---------------- */
   const $id = id => document.getElementById(id);
@@ -277,7 +275,7 @@ const Displays = (() => {
 
   /** acknowledge one level: press the aircraft's own MASTER WARN / CAUT control so checklists see it */
   function ack(level) {
-    if (!Sim.S || !ac) return;
+    if (!ensure()) return;
     const id = lampId(level);
     if (id && Sim.C[id]) Sim.press(id); else Sim.ack(level);
     if (typeof refresh === 'function') refresh();
@@ -292,7 +290,8 @@ const Displays = (() => {
   const tile = (l, v, u = '', c = '', bar) => { rows.push({ l, v: String(v), u, c, bar }); return ''; };
   const genOk = (S, g) => S.eng[g.eng].lit && !S.eng[g.eng].starting && Sim.on(g.id) && !(g.drive && Sim.V[g.drive] === true);
   const pumpId = p => (typeof p.id === 'object' ? p.id.id : p.id);
-  const pumpState = (S, p) => (S.fl[pumpId(p)] ? 'LO' : Sim.on(p.id) ? 'ON' : 'OFF');
+  // a pump shows LO only when it is commanded on (Boeing pump lights also come on for a switched-off pump)
+  const pumpState = (S, p) => (!Sim.on(p.id) ? 'OFF' : S.fl[pumpId(p)] ? 'LO' : 'ON');
   const PAGES = {
     ENG(S, ac) { const sp = ac.sys.eng.spec; return S.eng.map((e, i) => tile(`ENG ${ac.sys.eng.names[i]} OIL PRESS`, e.oilP.toFixed(0), 'PSI', e.lit && !e.starting && e.oilP < sp.oil[0] ? 'r' : '') + tile(`ENG ${ac.sys.eng.names[i]} OIL TEMP`, e.oilT.toFixed(0), '°C') + tile(`ENG ${ac.sys.eng.names[i]} VIB`, e.vib.toFixed(1), sp.fighter ? '' : 'N1') + tile(`ENG ${ac.sys.eng.names[i]} STATE`, e.lit ? (e.starting ? 'STARTING' : e.rev ? 'REVERSE' : e.ab > 0.05 ? 'AFTERBURNER' : 'RUNNING') : e.stActive ? 'CRANKING' : e.nc > 1 ? 'RUN-DOWN' : 'OFF', '', e.lit && !e.starting ? '' : 'c')).join(''); },
     ELEC(S, ac) { const E = S.elec, el = ac.sys.elec, src = E.src;
@@ -332,13 +331,114 @@ const Displays = (() => {
     const syn = h('div', 'sd-syn', root);
     const list = h('div', 'sd-rows', root);
     const off = h('div', 'dsp-off', root); h('b', null, off, 'DISPLAY UNPOWERED');
-    return { keys, btn, root, syn, list, rowEls: [], page: null };
+    return { keys, btn, root, syn, list, rowEls: [], page: null, synUpd: [] };
+  }
+
+  /* ---------------- schematic synoptics (ELEC / HYD / FUEL / AIR) ----------------
+     Drawn from the model's own topology (sys.elec, sys.hyd[].pumps, sys.fuel, sys.bleed,
+     sys.packs): sources -> buses / ducts -> consumers. Green = powered / pressurised /
+     flowing, amber = commanded but failed or lost, dim = off, white outline = available.
+     It is a schematic of the simulator's model, not the aircraft's synoptic layout. */
+  function buildSynoptic(host, page) {
+    const sys = ac.sys, upd = [];
+    if (!['ELEC', 'HYD', 'FUEL', 'AIR'].includes(page) || (page === 'AIR' && !sys.bleed)) return upd;
+    const svg = s('svg', { class: 'syn-svg', role: 'img', 'aria-label': `${page} schematic of the simulator's model` }, host);
+    const live = (el, base, fn) => upd.push(S => cls(el, base + ' ' + (fn(S) || 'off')));
+    const box = (x, y, w, hh, label, fn, o = {}) => {
+      const g = s('g', {}, svg), r = s('rect', { x, y, width: w, height: hh, rx: 2, class: 'sn' }, g);
+      s('text', { x: x + w / 2, y: y + (o.sub ? hh / 2 - 1 : hh / 2 + 4), 'text-anchor': 'middle', class: 'st', 'font-size': o.fs || 10 }, g, label);
+      if (fn) live(r, 'sn', fn);
+      let sub = null;
+      if (o.sub) { sub = s('text', { x: x + w / 2, y: y + hh - 5, 'text-anchor': 'middle', class: 'sv', 'font-size': 10 }, g, ''); upd.push(S => txt(sub, o.sub(S))); }
+      return { x, y, w, h: hh, cx: x + w / 2, g, r };
+    };
+    const line = (pts, fn) => { const p = s('path', { d: 'M' + pts.map(q => q.map(v => v.toFixed(1)).join(' ')).join(' L'), class: 'sl' }, svg); if (fn) live(p, 'sl', fn); return p; };
+    const valve = (x, y, open) => {
+      const g = s('g', {}, svg), c = s('circle', { cx: x, cy: y, r: 6, class: 'sv-c' }, g), b = s('line', { x1: x - 5, y1: y, x2: x + 5, y2: y, class: 'sv-b' }, g);
+      upd.push(S => { const o = open(S); cls(c, 'sv-c ' + (o ? 'on' : 'off')); att(b, 'transform', o ? '' : `rotate(90 ${x} ${y})`); });
+    };
+    const row = (n, y, hh, maxW, label, fn, o) => { const gap = 6, w = Math.min(maxW, (W - 8 - gap * (n - 1)) / n), x0 = (W - (w * n + gap * (n - 1))) / 2; return [...Array(n)].map((_, i) => box(x0 + i * (w + gap), y, w, hh, label(i), fn && (S => fn(S, i)), o && o(i))); };
+    let H = 0;
+
+    if (page === 'ELEC') {
+      const el = sys.elec, src = [];
+      (el.ext || []).forEach((id, k) => src.push({ l: el.ext.length > 1 ? 'EXT ' + (k + 1) : 'EXT', st: S => (!S.gnd.ext ? 'off' : Sim.on(id) ? 'on' : 'avail') }));
+      (el.apuGen || []).forEach((id, k) => src.push({ l: el.apuGen.length > 1 ? 'APU ' + (k + 1) : 'APU', st: S => (!S.apu.avail ? 'off' : Sim.on(id) ? 'on' : 'avail') }));
+      (el.gen || []).forEach((g, i) => src.push({ l: g.name || 'GEN ' + (i + 1), st: S => (genOk(S, g) ? 'on' : S.fail['gen' + i] && Sim.on(g.id) ? 'flt' : 'off') }));
+      const top = row(src.length, 6, 26, 64, i => src[i].l, (S, i) => src[i].st(S));
+      const acBus = box(8, 64, W - 16, 18, 'AC BUS', S => (S.elec.ac ? 'on' : 'flt'));
+      top.forEach((b, i) => line([[b.cx, b.y + b.h], [b.cx, acBus.y]], S => (src[i].st(S) === 'on' ? 'on' : 'off')));
+      const dcBus = box(8, 112, W - 16, 18, 'DC BUS', S => (S.elec.dc ? 'on' : 'off'));
+      line([[W - 40, acBus.y + acBus.h], [W - 40, dcBus.y]], S => (S.elec.ac ? 'on' : 'off'));
+      s('text', { x: W - 34, y: 101, class: 'st', 'font-size': 10 }, svg, 'TR');
+      const bats = row(el.bat.length, 154, 26, 72, i => (Sim.C[el.bat[i]] ? Sim.C[el.bat[i]].label : 'BAT ' + (i + 1)), (S, i) => (Sim.on(el.bat[i]) && S.elec.batV > 19 ? 'on' : 'off'));
+      bats.forEach((b, i) => line([[b.cx, b.y], [b.cx, dcBus.y + dcBus.h]], S => (Sim.on(el.bat[i]) && S.elec.batV > 19 ? 'on' : 'off')));
+      H = 186;
+    } else if (page === 'HYD') {
+      const n = sys.hyd.length, cw = (W - 8) / n;
+      sys.hyd.forEach((hs, k) => {
+        const x0 = 4 + k * cw, np = hs.pumps.length, gap = 4, pw = Math.min(46, (cw - 12 - gap * (np - 1)) / np), px0 = x0 + (cw - (pw * np + gap * (np - 1))) / 2;
+        const sb = box(x0 + 6, 96, cw - 12, 38, hs.name, S => (S.hyd[k].psi >= hs.psi * 0.6 ? 'on' : S.hyd[k].cmd ? 'flt' : 'off'), { sub: S => f0(S.hyd[k].psi) + ' PSI' });
+        hs.pumps.forEach((p, j) => {
+          const lab = p.kind === 'edp' ? (pw >= 40 ? 'ENG ' : 'E') + ac.sys.eng.names[p.eng] : p.kind === 'elec' ? (pw >= 36 ? 'ELEC' : 'EL') : 'AIR';
+          const st = S => ({ ON: 'on', LO: 'flt', OFF: 'off' }[pumpState(S, p)]);
+          const b = box(px0 + j * (pw + gap), 8, pw, 24, lab, st);
+          line([[b.cx, b.y + b.h], [b.cx, 64], [sb.cx, 64], [sb.cx, sb.y]], S => (st(S) === 'on' && S.hyd[k].psi > 1 ? 'on' : st(S) === 'flt' ? 'flt' : 'off'));
+        });
+      });
+      H = 142;
+    } else if (page === 'FUEL') {
+      const F = sys.fuel, T = F.tanks, n = sys.eng.n;
+      const tanks = row(T.length, 8, 40, 64, i => T[i].k, null);
+      tanks.forEach((b, i) => {
+        const t = T[i], fill = s('rect', { x: b.x + 1, y: b.y + 1, width: b.w - 2, height: 0, class: 'sf' });
+        b.g.insertBefore(fill, b.r.nextSibling);   // fill level sits above the frame, under the label
+        upd.push(S => { const f = clamp(S.tank[t.k] / t.cap), hh = (b.h - 2) * f; att(fill, 'y', (b.y + b.h - 1 - hh).toFixed(1)); att(fill, 'height', hh.toFixed(1)); });
+        (t.pumps || []).forEach((id, j) => { const c = s('circle', { cx: b.x + 6 + j * 7, cy: b.y + 6, r: 2.5, class: 'sp' }, svg); live(c, 'sp', S => (!Sim.on(id) ? 'off' : S.fl[id] ? 'flt' : 'on')); });
+      });
+      const engs = row(n, 128, 24, 64, i => (n > 1 ? 'ENG ' + sys.eng.names[i] : 'ENGINE'), (S, i) => (S.eng[i].lit ? 'on' : 'off'));
+      const yx = 92;
+      if ((F.xfeed || []).length) {
+        line([[engs[0].cx, yx], [engs[n - 1].cx, yx]], S => (F.xfeed.some(id => Sim.on(id)) ? 'on' : 'off'));
+        F.xfeed.forEach((id, j) => valve(engs[0].cx + (engs[n - 1].cx - engs[0].cx) * (j + 0.5) / F.xfeed.length, yx, () => Sim.on(id)));
+      }
+      engs.forEach((b, i) => {
+        const tb = tanks[T.findIndex(t => t.k === F.feed[i])];
+        const st = S => { const e = S.eng[i]; return e.lit && !e.fuelP ? 'flt' : e.ff > 0 ? 'on' : 'off'; };
+        line([[tb.cx, tb.y + tb.h], [tb.cx, 70], [b.cx, 70], [b.cx, b.y]], st);
+      });
+      H = 160;
+    } else if (page === 'AIR') {
+      const bl = sys.bleed, n = sys.eng.n, yd = 70, side = i => (i < n / 2 ? 0 : 1);
+      line([[16, yd], [W / 2 - 10, yd]], S => (S.bleed.L > 15 ? 'on' : 'off'));
+      line([[W / 2 + 10, yd], [W - 16, yd]], S => (S.bleed.R > 15 ? 'on' : 'off'));
+      valve(W / 2, yd, S => S.bleed.linked);
+      s('text', { x: W / 2, y: yd - 10, 'text-anchor': 'middle', class: 'st', 'font-size': 10 }, svg, 'X BLEED');
+      const srcs = bl.eng.map((id, i) => ({ l: 'ENG ' + sys.eng.names[i], side: side(i), st: S => (S.eng[i].lit && !S.eng[i].starting && Sim.on(id) ? 'on' : 'off'), v: () => Sim.on(id) }));
+      if (sys.apu && sys.apu.bleed) srcs.unshift({ l: sys.apu.name || 'APU', side: 0, st: S => (Sim.on(sys.apu.bleed) && S.apu.n >= 95 ? 'on' : 'off'), v: () => Sim.on(sys.apu.bleed) });
+      srcs.unshift({ l: 'GND AIR', side: 0, st: S => (S.gnd.air ? 'on' : 'off'), v: S => S.gnd.air });
+      for (const sd_ of [0, 1]) {
+        const list = srcs.filter(x => x.side === sd_), x0 = sd_ ? W / 2 + 14 : 8, span = W / 2 - 22, gap = 5, w = Math.min(60, (span - gap * (list.length - 1)) / list.length);
+        list.forEach((x, j) => { const b = box(x0 + j * (w + gap), 8, w, 24, x.l, x.st); line([[b.cx, b.y + b.h], [b.cx, yd]], x.st); valve(b.cx, 48, x.v); });
+      }
+      (sys.packs || []).forEach((p, i) => {
+        const same = sys.packs.filter(q => q.side === p.side), j = same.indexOf(p), x0 = p.side ? W / 2 + 14 : 8, span = W / 2 - 22, w = Math.min(70, span / same.length - 6);
+        const b = box(x0 + j * (w + 6) + (span - same.length * (w + 6)) / 2, 104, w, 24, p.name || 'PACK ' + (i + 1), S => (S.packs[i] ? 'on' : Sim.on(p.id) && S.elec.dc ? 'flt' : 'off'));
+        line([[b.cx, yd], [b.cx, b.y]], S => (S.packs[i] ? 'on' : 'off'));
+      });
+      H = 136;
+    }
+    att(svg, 'viewBox', `0 0 ${W} ${H}`);
+    h('p', 'syn-cap', host, "Schematic of the simulator's model, not the aircraft's synoptic layout.");
+    return upd;
   }
   function drawSd(S) {
     for (const p in sd.btn) { const b = sd.btn[p], a = p === S.page; if (b._p !== a) { b._p = a; b.classList.toggle('on', a); b.setAttribute('aria-pressed', a); } }
     const on = S.elec.dc;
     sd.root.classList.toggle('is-off', !on);
     if (!on) return;
+    if (sd.page !== S.page) { sd.page = S.page; sd.syn.replaceChildren(); sd.synUpd = buildSynoptic(sd.syn, S.page); }
+    for (const u of sd.synUpd) u(S);
     rows = [];
     (PAGES[S.page] || PAGES.STS)(S, ac);
     const els = sd.rowEls;
@@ -358,7 +458,7 @@ const Displays = (() => {
     rows = null;
   }
   function setPage(p) {
-    if (!Sim.S || !ac || !ac.pages.includes(p)) return;
+    if (!ensure() || !ac.pages.includes(p)) return;
     Sim.S.page = p; draw(true);
   }
 
@@ -440,6 +540,12 @@ const Displays = (() => {
   /* ================================================================
      LIFECYCLE
      ================================================================ */
+  /** make sure the displays are built for the loaded model (true when ready) */
+  function ensure() {
+    if (!Sim.S || !Sim.ac) return false;
+    if (Sim.ac !== ac) init(Sim.ac);
+    return true;
+  }
   function init(a) {
     ac = a || Sim.ac; if (!ac || !Sim.S) return;
     const upHost = $id('du-upper'), msgHost = $id('du-msgs');
@@ -449,14 +555,7 @@ const Displays = (() => {
     sd = buildSd();
     if (data && data.ro) data.ro.disconnect();
     data = buildData();
-    observe();
     start(); draw(true);
-  }
-  function observe() {
-    if (!window.IntersectionObserver) return;
-    if (io) io.disconnect();
-    io = new IntersectionObserver(es => { for (const e of es) vis[e.target.id === 'pane-sd' ? 'sd' : 'data'] = e.isIntersecting; });
-    for (const id of ['pane-sd', 'pane-data']) { const p = $id(id); if (p) io.observe(p); }
   }
 
   function render(now, dt) {
@@ -467,8 +566,8 @@ const Displays = (() => {
     if (up) drawUpper(S, k);
     if (msg) drawMsgs(S);
     drawLamps(S); drawAlertbar(S);
-    if (sd && vis.sd && now - lastSd >= SD_MS && shown(sd.root)) { lastSd = now; drawSd(S); }
-    if (data && vis.data && shown(data.root)) {
+    if (sd && now - lastSd >= SD_MS && shown(sd.root)) { lastSd = now; drawSd(S); }
+    if (data && shown(data.root)) {
       if (now - lastData >= DATA_MS) { lastData = now; drawData(S); }
       if (now - lastChart >= CHART_MS) { lastChart = now; drawChart(S); }
     }
