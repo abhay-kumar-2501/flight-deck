@@ -2,7 +2,7 @@
 
 Pick an aircraft, sit in a cold, dark cockpit and bring it to life. Every switch is wired into a live model of the electrical, pneumatic, hydraulic, fuel and engine systems, with a 3D aircraft outside that moves with them. Then take on missions: timed checkrides, engine fires, hot starts and a find-the-switch game.
 
-Live: https://abhay-kumar-2501.github.io/flight-deck/
+Live: https://abhay-kumar.com/flight-deck/
 
 > **A learning toy, not a training device.** Engine and systems behaviour is a simplified model tuned by hand against publicly available figures. Procedures are simplified flows written for this simulator, not any manufacturer's checklist. Not for real-world use.
 >
@@ -42,7 +42,7 @@ Then open http://localhost:8000/.
 Add `?embed=1` to the URL for the compact layout used when the page is shown inside another site (the layout also switches on automatically when the page runs inside an iframe). Embedded, sound stays off until the user turns it on, and navigation does not add browser-history entries.
 
 ```html
-<iframe src="https://abhay-kumar-2501.github.io/flight-deck/?embed=1"
+<iframe src="https://abhay-kumar.com/flight-deck/?embed=1"
         allow="clipboard-write; fullscreen" loading="lazy"></iframe>
 ```
 
